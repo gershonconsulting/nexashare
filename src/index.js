@@ -1,3 +1,4 @@
+import { isRepostWeekend, WEEKEND_REPOST_MESSAGE } from './repost-schedule.js';
 import { handleCommentAPI, handlePublicApproval } from './comment-knowledge.js';
 import { thoughtsMode, isThoughtsPilot, generateRepostThoughts, armThoughtsSubmission, recordThoughtsOutcome } from './repost-thoughts.js';
 import { collectWorkspaceInsights } from './workspace-insights.js';
@@ -15,7 +16,7 @@ const LINKEDIN_REDIRECT_URI = `${APP_ORIGIN}/api/auth/callback`;
 const LINKEDIN_SCOPES = 'openid profile email';
 const STRIPE_CHECKOUT_URL = 'https://buy.stripe.com/5kQdRb1rc6mvfcZ8yvcfK00';
 const SETUP_REMINDER_TYPE = 'missing_company_after_connection';
-const CURRENT_EXTENSION_VERSION = '1.2.34';
+const CURRENT_EXTENSION_VERSION = '1.2.35';
 const SETUP_REMINDER_FROM = 'NexaShare <hello@nexashare.com>';
 const DAILY_REPORT_TYPE = 'daily_repost_report';
 const REGISTRATION_NOTIFICATION_FROM = SETUP_REMINDER_FROM;
@@ -484,6 +485,9 @@ async function handleAPI(request, env, ctx) {
     const extension = url.pathname.startsWith('/api/extension/');
     const user = extension ? await getExtensionUser(request, env) : await getUser(request, env);
     if (!user) return jsonResponse({ error: 'Not authenticated' }, 401);
+    if (extension && request.method === 'POST' && isRepostWeekend()) {
+      return jsonResponse({ error: WEEKEND_REPOST_MESSAGE, reason: 'weekend_paused' }, 409);
+    }
     try {
       const mode = await thoughtsMode(env.DB, user);
       if (request.method === 'GET') {
@@ -937,6 +941,8 @@ async function handleAPI(request, env, ctx) {
     const body = await request.json();
     const postUrl = String(body.postUrl || '').slice(0, 1000);
     if (!postUrl.startsWith('https://www.linkedin.com/')) return jsonResponse({ error: 'A LinkedIn post URL is required' }, 400);
+    // Guard compatible existing collectors immediately, even before they load the new package.
+    if (isRepostWeekend()) return jsonResponse({ success: true, acquired: false, reason: 'weekend_paused' });
     const claim = await markDeliveryProcessing(env.DB, { teamId: user.team_id, userId: user.id, postUrl });
     return jsonResponse({ success: true, ...claim });
   }

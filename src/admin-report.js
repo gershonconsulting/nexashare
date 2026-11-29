@@ -1,3 +1,4 @@
+import { isWeekendReportDay, WEEKEND_REPOST_MESSAGE } from './repost-schedule.js';
 import { performanceNarrative, ENGAGEMENT_LIMITATION } from './performance.js';
 import { dateBasisFooter, rateLabel, reportDayWindow } from './reporting.js';
 // Daily operations report for the NexaShare Chrome extension.
@@ -265,9 +266,10 @@ export function buildAdminReportEmail(data, options = {}) {
   const footer = dateBasisFooter(basis, undefined, data.generatedAt ? new Date(data.generatedAt) : date);
   const today = data.today;
   const rate = successRate(today);
-  const rateStatus = rate === null ? 'Orange' : rate > 80 ? 'Green' : rate >= 30 ? 'Orange' : 'Red';
-  const rateColour = rateStatus === 'Green' ? '#15803d' : rateStatus === 'Orange' ? '#b54708' : '#b42318';
-  const headline = today.total
+  const weekendPaused = isWeekendReportDay(basis.day) && !today.confirmed && !today.failed;
+  const rateStatus = weekendPaused ? 'Paused' : rate === null ? 'Orange' : rate > 80 ? 'Green' : rate >= 30 ? 'Orange' : 'Red';
+  const rateColour = weekendPaused ? '#475467' : rateStatus === 'Green' ? '#15803d' : rateStatus === 'Orange' ? '#b54708' : '#b42318';
+  const headline = weekendPaused ? WEEKEND_REPOST_MESSAGE : today.total
     ? `${today.confirmed} confirmed, ${today.failed} failed, ${today.skipped + today.already_reposted} skipped across ${data.activeUsers} active extension${data.activeUsers === 1 ? '' : 's'}.`
     : 'No extension activity was recorded on the reporting day (ET).';
 
@@ -286,7 +288,7 @@ export function buildAdminReportEmail(data, options = {}) {
   ];
 
   const alerts = [];
-  if (!today.total) {
+  if (!today.total && !weekendPaused) {
     alerts.push('No repost outcome reached the API on the reporting day (ET) — check that the extension is installed, signed in and running.');
   }
   if (today.failed && rate !== null && rate < 70) {
@@ -306,7 +308,7 @@ export function buildAdminReportEmail(data, options = {}) {
 
   const alertsHtml = alerts.length
     ? `<div style="margin:0 0 22px;padding:16px 18px;background:#fff6ed;border:1px solid #fed7aa;border-radius:12px"><div style="font-weight:800;color:#9a3412;margin-bottom:8px">Needs attention</div><ul style="margin:0;padding-left:18px;color:#7c2d12;line-height:1.65">${alerts.map(item => `<li>${escapeHtml(item)}</li>`).join('')}</ul></div>`
-    : '<div style="margin:0 0 22px;padding:16px 18px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;color:#166534;font-weight:700">Nothing needs attention — the extension ran clean on the reporting day (ET).</div>';
+    : weekendPaused ? '' : '<div style="margin:0 0 22px;padding:16px 18px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;color:#166534;font-weight:700">Nothing needs attention — the extension ran clean on the reporting day (ET).</div>';
 
   const listTable = (title, rows, columns) => {
     if (!rows.length) return '';
@@ -376,7 +378,7 @@ export function buildAdminReportEmail(data, options = {}) {
     `NexaShare - all user report - ${basis.day}`,
     '',
     headline,
-    performanceNarrative(today, data.yesterday),
+    (weekendPaused ? 'No repost attempts were scheduled for this reporting day.' : performanceNarrative(today, data.yesterday)),
     ENGAGEMENT_LIMITATION,
     '',
     ...metrics.map(([label, value, note]) => `- ${label}: ${value}${note ? ` (${note})` : ''}`),
@@ -401,7 +403,7 @@ export function buildAdminReportEmail(data, options = {}) {
     from: ADMIN_REPORT_FROM,
     subject: `NexaShare - all user report - ${basis.day}`,
     text: textLines.join('\n'),
-    html: `<!doctype html><html lang="en" dir="ltr"><head><meta name="viewport" content="width=device-width, initial-scale=1"><title>NexaShare report</title></head><body lang="en" dir="ltr" style="margin:0;background:#ffffff;font-family:-apple-system,Segoe UI,Arial,sans-serif;color:#12211d"><table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center" style="padding:30px 14px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:680px;background:#ffffff;border:1px solid #dfe5e2;border-radius:12px;overflow:hidden"><tr><td style="background:#ffffff;padding:28px 28px 18px;border-bottom:2px solid #1f6f5c;color:#12211d"><div style="font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:#12211d">All user report</div><div style="display:inline-block;margin-top:8px;padding:5px 9px;border-radius:999px;background:${rateColour};color:#fff;font-size:12px;font-weight:800">${rateStatus} · ${rate === null ? "no attempts" : rate + "% success"}</div><div style="font-size:26px;font-weight:800;margin-top:6px;color:#12211d">NexaShare — all user report — ${escapeHtml(basis.day)}</div><div style="margin-top:10px;font-size:15px;color:#12211d">${escapeHtml(headline)}</div></td></tr><tr><td style="padding:26px">${alertsHtml}<h2 style="font-size:18px">Publishing growth and next steps</h2><p>${escapeHtml(performanceNarrative(today, data.yesterday))}</p><p style="font-size:13px;color:#475467">${escapeHtml(ENGAGEMENT_LIMITATION)}</p><table width="100%" cellspacing="0" style="border-collapse:collapse;font-size:14px">${metricRowsHtml}</table>${userComparisonHtml}${failuresHtml}${diagnosticsHtml}${sourcesHtml}${teamsHtml}${deliveryHtml}${recentHtml}<p style="text-align:center;margin:30px 0 6px"><a href="${APP_ORIGIN}/dashboard.html#reposts" style="display:inline-block;background:#ffffff;color:#1f6f5c;text-decoration:underline;font-weight:700;padding:12px 22px;border:2px solid #1f6f5c;border-radius:9px">Open the NexaShare dashboard</a></p><p style="font-size:12px;color:#8194a6;text-align:center;margin:14px 0 0">${escapeHtml(footer)}. A repost counts as confirmed only after LinkedIn acknowledges it. Sent automatically by the NexaShare Worker.</p></td></tr></table></td></tr></table></body></html>`
+    html: `<!doctype html><html lang="en" dir="ltr"><head><meta name="viewport" content="width=device-width, initial-scale=1"><title>NexaShare report</title></head><body lang="en" dir="ltr" style="margin:0;background:#ffffff;font-family:-apple-system,Segoe UI,Arial,sans-serif;color:#12211d"><table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center" style="padding:30px 14px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:680px;background:#ffffff;border:1px solid #dfe5e2;border-radius:12px;overflow:hidden"><tr><td style="background:#ffffff;padding:28px 28px 18px;border-bottom:2px solid #1f6f5c;color:#12211d"><div style="font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:#12211d">All user report</div><div style="display:inline-block;margin-top:8px;padding:5px 9px;border-radius:999px;background:${rateColour};color:#fff;font-size:12px;font-weight:800">${rateStatus} · ${rate === null ? "no attempts" : rate + "% success"}</div><div style="font-size:26px;font-weight:800;margin-top:6px;color:#12211d">NexaShare — all user report — ${escapeHtml(basis.day)}</div><div style="margin-top:10px;font-size:15px;color:#12211d">${escapeHtml(headline)}</div></td></tr><tr><td style="padding:26px">${alertsHtml}<h2 style="font-size:18px">Publishing growth and next steps</h2><p>${escapeHtml((weekendPaused ? 'No repost attempts were scheduled for this reporting day.' : performanceNarrative(today, data.yesterday)))}</p><p style="font-size:13px;color:#475467">${escapeHtml(ENGAGEMENT_LIMITATION)}</p><table width="100%" cellspacing="0" style="border-collapse:collapse;font-size:14px">${metricRowsHtml}</table>${userComparisonHtml}${failuresHtml}${diagnosticsHtml}${sourcesHtml}${teamsHtml}${deliveryHtml}${recentHtml}<p style="text-align:center;margin:30px 0 6px"><a href="${APP_ORIGIN}/dashboard.html#reposts" style="display:inline-block;background:#ffffff;color:#1f6f5c;text-decoration:underline;font-weight:700;padding:12px 22px;border:2px solid #1f6f5c;border-radius:9px">Open the NexaShare dashboard</a></p><p style="font-size:12px;color:#8194a6;text-align:center;margin:14px 0 0">${escapeHtml(footer)}. A repost counts as confirmed only after LinkedIn acknowledges it. Sent automatically by the NexaShare Worker.</p></td></tr></table></td></tr></table></body></html>`
   };
 }
 

@@ -80,7 +80,7 @@ export function evaluateClientReport(rows, today, signals = {}) {
   const processed = Number(today?.processed || 0);
   const ran = Boolean(signals.ranYesterday) || processed > 0;
 
-  if (confirmed > 0) return { hold: false };
+  if (confirmed > 0 || (signals.weekendPaused && !failed)) return { hold: false };
 
   if (!ran) {
     return { hold: true, causes: [{ ...NO_RUN_CAUSE, count: 0, sources: [] }] };
