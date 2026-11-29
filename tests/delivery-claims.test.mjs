@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { mock } from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
 import { markDeliveryProcessing, recordDeliveryOutcome, canonicalDeliveryPostUrl } from '../src/delivery-engine.js';
@@ -45,6 +46,7 @@ for (const version of ['', '1.2.30', 'invalid']) {
   }), routeEnv);
   assert.equal(response.status, 409, `unsafe client ${version} must stop before posting`);
 }
+mock.timers.enable({ apis: ['Date'], now: new Date('2026-11-27T23:00:00Z') });
 for (const expected of [true, false]) {
   const response = await worker.fetch(new Request('https://nexashare.com/api/extension/deliveries/processing', {
     method: 'POST', headers: { Authorization: 'Bearer test', 'X-NexaShare-Extension-Version': '1.2.31' },
@@ -53,5 +55,6 @@ for (const expected of [true, false]) {
   assert.equal(response.status, 200);
   assert.equal((await response.json()).acquired, expected);
 }
+mock.timers.reset();
 sqlite.close();
 console.log('Atomic delivery claim SQLite checks passed.');

@@ -60,6 +60,7 @@ jobs:
         run: |
           node tests/delivery-engine.test.mjs
           node tests/delivery-claims.test.mjs
+          node tests/weekend-repost.test.mjs
           node tests/linkedin-postcard.test.mjs
 
       - name: Run company discovery checks

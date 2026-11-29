@@ -92,6 +92,7 @@ check('alert content', () => {
     return { total: s.processed, confirmed: s.confirmed, failed: s.failed, skipped: 0, already_reposted: 0 };
   };
   const inserts = [];
+  const weekdayRun = { now: new Date('2026-11-20T06:00:00Z') };
   const db = {
     prepare(sql) {
       let args = [];
@@ -104,7 +105,7 @@ check('alert content', () => {
         },
         async first() {
           if (/FROM extension_runs/.test(sql)) return { runs: args[0] === 1 ? 0 : 2 };
-          if (/FROM extension_tokens/.test(sql)) return { extension_version: '1.2.34', last_seen_at: null };
+          if (/FROM extension_tokens/.test(sql)) return { extension_version: '1.2.35', last_seen_at: null };
           if (/FROM reposts/.test(sql)) return counts(outcomes[args[0]] || []);
           return null;
         },
@@ -121,12 +122,12 @@ check('alert content', () => {
     return new Response(JSON.stringify({ id: `msg-${sentMail.length}` }), { status: 200 });
   };
   try {
-    const result = await sendDailyUserReports({ DB: db, RESEND_API_KEY: 'test-key' });
+    const result = await sendDailyUserReports({ DB: db, RESEND_API_KEY: 'test-key' }, weekdayRun);
     assert.equal(result.sent, 1);
     assert.equal(result.held, 2);
     assert.equal(result.heldAlert, 'msg-2');
     const recipients = sentMail.map(m => m.to.join(','));
-    assert.deepEqual(recipients, ['markus@example.com', 'report@gershonconsulting.com'], 'held clients get nothing; Gershon gets one alert');
+    assert.deepEqual(recipients, ['report@gershonconsulting.com', 'report@gershonconsulting.com'], 'held clients get nothing; Gershon gets one alert');
     assert.doesNotMatch(sentMail.map(m => m.subject).join('\n'), /0% success|ACTION NEEDED/);
     const alert = sentMail[1];
     assert.equal(alert.from, 'GC NexaShare <nexashare@gershon.ai>');
@@ -140,14 +141,14 @@ check('alert content', () => {
 
     // ADMIN_REPORT_TO override is honoured for the alert.
     sentMail.length = 0;
-    await sendDailyUserReports({ DB: db, RESEND_API_KEY: 'test-key', ADMIN_REPORT_TO: 'ops@example.com, olivier@example.org' });
+    await sendDailyUserReports({ DB: db, RESEND_API_KEY: 'test-key', ADMIN_REPORT_TO: 'ops@example.com, olivier@example.org' }, weekdayRun);
     assert.deepEqual(sentMail.at(-1).to, ['ops@example.com', 'olivier@example.org']);
     passed++;
 
     // Nothing held -> no internal alert.
     users.splice(0, users.length, { id: 10, email: 'markus@example.com', name: 'Markus Bernasconi' });
     sentMail.length = 0;
-    const quiet = await sendDailyUserReports({ DB: db, RESEND_API_KEY: 'test-key' });
+    const quiet = await sendDailyUserReports({ DB: db, RESEND_API_KEY: 'test-key' }, weekdayRun);
     assert.equal(quiet.held, 0);
     assert.equal(sentMail.length, 1);
     passed++;

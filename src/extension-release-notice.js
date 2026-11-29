@@ -12,6 +12,9 @@ export const RELEASE_NOTICE_FROM = 'GC NexaShare <nexashare@gershon.ai>';
 
 // Plain-language notes per version. Optional: versions without notes still announce.
 export const RELEASE_NOTES = {
+  '1.2.35': [
+    'NexaShare reposting stays paused on Saturdays and Sundays (New York time), including manual runs and retries. Daily reporting continues.'
+  ],
   '1.2.34': [
     'German LinkedIn: the direct repost choice "Sofort teilen" (also "Jetzt teilen", "Direkt teilen") is now recognised; "Mit Kommentar teilen" is never chosen.',
     'A source whose LinkedIn page redirects to linkedin.com/company/unavailable/ is now reported as an unavailable source instead of "post-card layout was not recognized".',

@@ -16,6 +16,12 @@ const REPOST_ATTEMPTS = 2;
 const MAX_POST_AGE_DAYS = 30;
 const EXTENSION_VERSION = chrome.runtime.getManifest().version;
 let activeSyncPromise = null;
+const REPOST_TIME_ZONE = 'America/New_York';
+const WEEKEND_REPOST_MESSAGE = 'Reposting is paused on weekends (New York time). It resumes on Monday.';
+
+function isRepostWeekend(timeZone, date = new Date()) {
+  return ['Sat', 'Sun'].includes(new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short' }).format(date));
+}
 
 async function log(level, message, data) {
   const entry = { ts: new Date().toISOString(), runId: activeRunId, level, msg: message, data: data === undefined ? null : data };
@@ -140,6 +146,11 @@ function runFullSync(options = {}) {
 }
 
 async function runFullSyncUnlocked({ trigger = 'manual' } = {}) {
+  if (isRepostWeekend(REPOST_TIME_ZONE)) {
+    const result = { status: 'weekend-paused', detail: WEEKEND_REPOST_MESSAGE, trigger, ts: new Date().toISOString() };
+    await log('info', 'run:weekend-paused', { trigger, detail: result.detail });
+    return result;
+  }
   await chrome.storage.local.set({ nexashareLog: [] });
   await log('info', 'run:start', { trigger });
   setBadge('â€¦', '#6b7280');
@@ -196,6 +207,7 @@ async function runFullSyncUnlocked({ trigger = 'manual' } = {}) {
     for (const company of companies) outcomes.push(makeCompanyOutcome(company, 'skipped', 'Automatic reposting is paused for this company.'));
   }
   for (const company of enabledCompanies) {
+    if (isRepostWeekend(REPOST_TIME_ZONE)) break;
     try {
       const scraped = await scrapeCompanyPosts(company);
       const posts = scraped.posts;
@@ -248,12 +260,14 @@ async function runFullSyncUnlocked({ trigger = 'manual' } = {}) {
           continue;
         }
         candidateHandled = true;
+        if (isRepostWeekend(REPOST_TIME_ZONE)) break;
         try {
           const claim = await authenticatedFetch('/api/extension/deliveries/processing', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ postUrl: deliveryPostUrl(post) })
           });
+          if (claim.reason === 'weekend_paused') break;
           if (claim.acquired !== true) {
             await log('info', 'repost:claim-blocked', { postId: post.id });
             continue;
@@ -267,6 +281,11 @@ async function runFullSyncUnlocked({ trigger = 'manual' } = {}) {
             catch(error){result={confirmed:false,thoughtsSubmitted:false,detail:'Automatic thoughts unavailable before publishing. '+String(error)};}
             if(draft)result=await repostContentWithThoughts(post,draft);
           } else result=await repostContent(post);
+          if (result.weekendPaused) {
+            outcomes.push({ ...outcomeFor(post, 'skipped', WEEKEND_REPOST_MESSAGE), ...(result.thoughtsId ? { thoughtsId: result.thoughtsId, thoughtsSubmitted: false } : {}) });
+            await chrome.storage.local.set({ pendingOutcomes: outcomes.slice(-200) });
+            break;
+          }
           await log(result.confirmed ? 'info' : 'error', result.confirmed ? 'repost:confirmed' : 'repost:failed', { company: company.name || company.vanity, detail: result.detail, repostUrl: result.repostUrl || null });
           const alreadyReposted = /post was already reposted/i.test(result.detail || '');
           outcomes.push({ ...outcomeFor( post, result.confirmed ? 'confirmed' : alreadyReposted ? 'already_reposted' : 'failed', result.detail, result.repostUrl), ...(result.thoughtsId?{thoughtsId:result.thoughtsId,thoughtsText:result.thoughtsText,thoughtsSubmitted:result.thoughtsSubmitted,thoughtsConfirmed:result.thoughtsConfirmed}: {}) });
@@ -296,7 +315,7 @@ async function runFullSyncUnlocked({ trigger = 'manual' } = {}) {
     }
     await sleep(SOURCE_DELAY_MS + Math.random() * 5000);
   }
-  if (discoveryFailures > 0) await scheduleAutomaticRetry(trigger, discoveryFailureReason);
+  if (discoveryFailures > 0 && !isRepostWeekend(REPOST_TIME_ZONE)) await scheduleAutomaticRetry(trigger, discoveryFailureReason);
   else await resetAutomaticRetry();
   await chrome.storage.local.set({ processedPostIds });
 
@@ -867,7 +886,7 @@ async function repostContent(post) {
 
       const traceId = crypto.randomUUID();
       await captureDiagnostic(tabId, traceId, 'post_ready', { postId: post.id, attempt, url: post.url, readiness });
-      const results = await chrome.scripting.executeScript({ target: { tabId }, func: clickAndConfirmRepost });
+      const results = await chrome.scripting.executeScript({ target: { tabId }, func: clickAndConfirmRepost, args: [REPOST_TIME_ZONE] });
       const outcome = results?.[0]?.result || { confirmed: false, detail: 'LinkedIn did not return an outcome.' };
       await captureDiagnostic(tabId, traceId, outcome.confirmed ? 'repost_confirmed' : 'repost_failed', { postId: post.id, attempt, outcome });
       return outcome;
@@ -895,7 +914,7 @@ async function repostOnSourcePage(post) {
     const results = await chrome.scripting.executeScript({
       target: { tabId },
       func: clickAndConfirmRepostInPlace,
-      args: [post.matchText || '']
+      args: [post.matchText || '', REPOST_TIME_ZONE]
     });
     const result = results?.[0]?.result || { confirmed: false, detail: 'LinkedIn did not return an outcome.' };
     await log(result.confirmed ? 'info' : 'warn', result.confirmed ? 'repost:confirmed' : 'repost:not-confirmed', { postId: post.id, detail: result.detail });
@@ -930,7 +949,7 @@ function findRepostActivityInDOM(originalPostId) {
   return '';
 }
 
-async function clickAndConfirmRepost() {
+async function clickAndConfirmRepost(timeZone) {
   const isVisible = item => {
     const box = item?.getBoundingClientRect?.();
     return !!box && box.width > 0 && box.height > 0 && getComputedStyle(item).visibility !== 'hidden' && getComputedStyle(item).display !== 'none';
@@ -985,6 +1004,10 @@ async function clickAndConfirmRepost() {
   }
   if (!action) return { confirmed: false, detail: "NexaShare opened the repost menu but could not identify LinkedIn's visible Repost instantly choice." };
   action.scrollIntoView({ block: 'center', inline: 'center' });
+  // evaluate in the page just before the irreversible click (injected functions cannot use worker closures).
+  if (timeZone && ['Sat', 'Sun'].includes(new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short' }).format(new Date()))) {
+    return { confirmed: false, weekendPaused: true };
+  }
   action.click();
 
   for (let attempt = 0; attempt < 12; attempt++) {
@@ -1001,7 +1024,7 @@ async function clickAndConfirmRepost() {
   return { confirmed: false, detail: 'NexaShare selected LinkedIn\'s direct Repost choice, but LinkedIn did not provide visible confirmation.' };
 }
 
-async function clickAndConfirmRepostInPlace(matchText) {
+async function clickAndConfirmRepostInPlace(matchText, timeZone) {
   const isVisible = item => {
     const box = item?.getBoundingClientRect?.();
     return !!box && box.width > 0 && box.height > 0 && getComputedStyle(item).visibility !== 'hidden' && getComputedStyle(item).display !== 'none';
@@ -1109,6 +1132,10 @@ async function clickAndConfirmRepostInPlace(matchText) {
   }
   if (!action) return { confirmed: false, detail: "NexaShare opened the repost menu but could not identify LinkedIn's visible direct repost choice." };
   action.scrollIntoView({ block: 'center', inline: 'center' });
+  // evaluate in the page just before the irreversible click (injected functions cannot use worker closures).
+  if (timeZone && ['Sat', 'Sun'].includes(new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short' }).format(new Date()))) {
+    return { confirmed: false, weekendPaused: true };
+  }
   action.click();
 
   for (let attempt = 0; attempt < 12; attempt++) {
@@ -1320,7 +1347,7 @@ async function openThoughtsComposer(thoughts, postId, matchText, marker) {
   return {ready:true,textVerified:true};
 }
 
-async function submitThoughtsComposer(thoughts, marker) {
+async function submitThoughtsComposer(thoughts, marker, timeZone) {
   const visible=node=>{const b=node?.getBoundingClientRect?.();return !!b&&b.width>0&&b.height>0&&getComputedStyle(node).display!=='none'&&getComputedStyle(node).visibility!=='hidden'};
   const norm=value=>String(value||'').replace(/\s+/g,' ').trim();
   const roots=[...document.querySelectorAll('[data-nexashare-thoughts]')].filter(n=>n.getAttribute('data-nexashare-thoughts')===marker&&visible(n));
@@ -1335,6 +1362,9 @@ async function submitThoughtsComposer(thoughts, marker) {
   if(!submit)return {confirmed:false,thoughtsSubmitted:false,detail:'The prepared composer has no enabled, unambiguous Post button.'};
   const notices=()=>[...document.querySelectorAll('[role="alert"],.artdeco-toast-item')].filter(visible);
   const before=new Set(notices().map(n=>norm(n.innerText||n.textContent)));
+  if (timeZone && ['Sat', 'Sun'].includes(new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short' }).format(new Date()))) {
+    return { confirmed: false, thoughtsSubmitted: false, weekendPaused: true };
+  }
   submit.click();
   for(let i=0;i<30;i++){
     await new Promise(resolve=>setTimeout(resolve,400));
@@ -1356,11 +1386,16 @@ async function repostContentWithThoughts(post,draft) {
       const marker=crypto.randomUUID();
       const prepared=(await chrome.scripting.executeScript({target:{tabId},func:openThoughtsComposer,args:[draft.thoughts,String(post.id||''),post.inPlace?post.matchText||'':'',marker]}))?.[0]?.result;
       if(!prepared?.ready)return {confirmed:false,thoughtsSubmitted:false,detail:prepared?.detail||'The thoughts composer did not become ready.'};
+      if (isRepostWeekend(REPOST_TIME_ZONE)) return { confirmed: false, thoughtsSubmitted: false, weekendPaused: true };
       // Persist the one-time submit intent before clicking LinkedIn Post.
       await authenticatedFetch('/api/extension/repost-thoughts/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:draft.id})});
-      try{return (await chrome.scripting.executeScript({target:{tabId},func:submitThoughtsComposer,args:[draft.thoughts,marker]}))?.[0]?.result||{confirmed:false,thoughtsSubmitted:true,detail:'LinkedIn did not return an outcome after thoughts submission.'};}
+      try{return (await chrome.scripting.executeScript({target:{tabId},func:submitThoughtsComposer,args:[draft.thoughts,marker,REPOST_TIME_ZONE]}))?.[0]?.result||{confirmed:false,thoughtsSubmitted:true,detail:'LinkedIn did not return an outcome after thoughts submission.'};}
       catch(error){return {confirmed:false,thoughtsSubmitted:true,detail:'LinkedIn did not return an outcome after thoughts submission. '+String(error)};}
     });
-  }catch(error){outcome={confirmed:false,thoughtsSubmitted:false,detail:'Thoughts repost stopped before submission. '+String(error)};}
+  }catch(error){
+    outcome = isRepostWeekend(REPOST_TIME_ZONE)
+      ? { confirmed: false, thoughtsSubmitted: false, weekendPaused: true }
+      : { confirmed: false, thoughtsSubmitted: false, detail: 'Thoughts repost stopped before submission. ' + String(error) };
+  }
   return {...outcome,thoughtsId:draft.id,thoughtsText:draft.thoughts};
 }

@@ -1,3 +1,4 @@
+import { isWeekendReportDay, WEEKEND_REPOST_MESSAGE } from './repost-schedule.js';
 import { performanceNarrative, ENGAGEMENT_LIMITATION } from './performance.js';
 import { collectDaySummary, dateBasisFooter, rateLabel, reportDayWindow } from './reporting.js';
 import app from './index.js';
@@ -12,7 +13,7 @@ const APP_ORIGIN = 'https://nexashare.com';
 const DAILY_REPORT_FROM = 'NexaShare <nexashare@gershon.ai>';
 export const DAILY_REPORT_CRON = '0 6 * * *';
 export const WEEKLY_REPORT_CRON = '0 * * * *';
-export const CURRENT_EXTENSION_VERSION = '1.2.34';
+export const CURRENT_EXTENSION_VERSION = '1.2.35';
 
 function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>"']/g, character => ({
@@ -70,16 +71,19 @@ export function buildDailyReport(user, rows, previousRows, signals = {}) {
   const installedVersion = signals.extensionVersion || null;
   const outdated = Boolean(installedVersion) && installedVersion !== CURRENT_EXTENSION_VERSION;
   const neverSeen = !installedVersion;
+  const basis = signals.basis || reportDayWindow(signals.now || new Date(), 1);
+  const reportDate = signals.reportDate || basis.day;
+  const weekendPaused = Boolean(signals.weekendPaused) && !today.confirmed && !today.failed;
 
-  const summary = ranYesterday
+  const summary = weekendPaused ? WEEKEND_REPOST_MESSAGE : ranYesterday
     ? `${today.confirmed} successful repost${today.confirmed === 1 ? '' : 's'}, ${today.failed} failure${today.failed === 1 ? '' : 's'}, and ${today.skipped} skipped/already reposted on the reporting day (ET).`
     : 'No extension activity was recorded yesterday. Check the computer running your automation.';
 
-  const performanceSummary = performanceNarrative(today, before);
+  const performanceSummary = weekendPaused ? 'No repost attempts were scheduled for this reporting day.' : performanceNarrative(today, before);
 
   // ---- alarm banners -------------------------------------------------------
   const banners = [];
-  if (!ranYesterday) {
+  if (!ranYesterday && !weekendPaused) {
     banners.push(`<tr><td style="padding:0 26px 18px"><div style="background:#fef3f2;border-left:5px solid #b42318;border-radius:8px;padding:16px 18px"><div style="font-size:17px;font-weight:800;color:#7a271a">THE DAILY JOB DID NOT RUN</div><div style="margin-top:7px;font-size:14px;line-height:1.6;color:#7a271a">NexaShare recorded neither a run nor a repost outcome yesterday. It cannot verify whether the automation ran. This is not a slow day &mdash; the automation did not execute. Open the dashboard, confirm Chrome is running with the extension installed and signed in to LinkedIn, then use <b>Run test now</b>.</div></div></td></tr>`);
   }
   if (outdated) {
@@ -111,10 +115,10 @@ export function buildDailyReport(user, rows, previousRows, signals = {}) {
         const links = `<a href="${escapeHtml(row.original_post_url)}">Original</a>${row.repost_url ? ` &middot; <a href="${escapeHtml(row.repost_url)}">Repost</a>` : ''}`;
         return `<tr><td style="padding:11px;border-bottom:1px solid #e5e7eb;vertical-align:top">${escapeHtml(row.company_name || 'LinkedIn source')}</td><td style="padding:11px;border-bottom:1px solid #e5e7eb;vertical-align:top;font-weight:700;color:${isFailure ? '#b42318' : '#344054'}">${escapeHtml(outcome)}${detail}</td><td style="padding:11px;border-bottom:1px solid #e5e7eb;vertical-align:top">${links}</td></tr>`;
       }).join('')
-    : `<tr><td colspan="3" style="padding:18px;color:#667085">${ranYesterday ? 'No repost outcomes were recorded on the reporting day (ET). NexaShare is still monitoring your configured sources.' : 'No outcomes, because the job did not run. See the alarm above.'}</td></tr>`;
+    : `<tr><td colspan="3" style="padding:18px;color:#667085">${weekendPaused ? 'Expected weekend pause; no attempts.' : ranYesterday ? 'No repost outcomes were recorded on the reporting day (ET). NexaShare is still monitoring your configured sources.' : 'No outcomes, because the job did not run. See the alarm above.'}</td></tr>`;
 
   // ---- plain text ----------------------------------------------------------
-  const textAlarm = ranYesterday ? '' : 'ALARM: THE DAILY JOB DID NOT RUN YESTERDAY. Nothing was checked and nothing was reposted.\n\n';
+  const textAlarm = (ranYesterday || weekendPaused) ? '' : 'ALARM: THE DAILY JOB DID NOT RUN YESTERDAY. Nothing was checked and nothing was reposted.\n\n';
   const textOutdated = outdated ? `WARNING: this browser runs extension v${installedVersion}; current is v${CURRENT_EXTENSION_VERSION}.\n\n` : '';
   const textProgress = `Yesterday vs the day before\n` + metrics.map(([label, now, prev]) => `  ${label}: ${now} (was ${prev})`).join('\n') +
     `\n  Confirmation rate: ${today.rate === null ? 'n/a' : today.rate + '%'} (was ${before.rate === null ? 'n/a' : before.rate + '%'})\n\n`;
@@ -127,11 +131,9 @@ export function buildDailyReport(user, rows, previousRows, signals = {}) {
       }).join('\n\n')
     : 'No repost outcomes were recorded on the reporting day (ET).';
 
-  const basis = signals.basis || reportDayWindow(signals.now || new Date(), 1);
-  const reportDate = signals.reportDate || basis.day;
   const footer = dateBasisFooter({ ...basis, day: reportDate }, undefined, signals.now || new Date());
-  const status = !ranYesterday ? 'Red' : today.rate === null ? 'Orange' : today.rate > 80 ? 'Green' : today.rate >= 30 ? 'Orange' : 'Red';
-  const statusColour = status === 'Green' ? '#15803d' : status === 'Orange' ? '#b54708' : '#b42318';
+  const status = weekendPaused ? 'Paused' : !ranYesterday ? 'Red' : today.rate === null ? 'Orange' : today.rate > 80 ? 'Green' : today.rate >= 30 ? 'Orange' : 'Red';
+  const statusColour = weekendPaused ? '#475467' : status === 'Green' ? '#15803d' : status === 'Orange' ? '#b54708' : '#b42318';
 
   return {
     // Keep client reports internal until Olivier approves the content for user delivery.
@@ -169,7 +171,7 @@ async function sendWithResend(env, message) {
   return payload.id;
 }
 
-export async function sendDailyUserReports(env) {
+export async function sendDailyUserReports(env, { now = new Date() } = {}) {
   if (!env.RESEND_API_KEY) {
     console.log('Daily user reports skipped: RESEND_API_KEY is not configured.');
     return { sent: 0, skipped: 'resend_not_configured' };
@@ -195,7 +197,6 @@ export async function sendDailyUserReports(env) {
 
   // Same America/New_York day as the admin digest (src/admin-report.js), so the
   // numbers in the two e-mails agree.
-  const now = new Date();
   const basis = reportDayWindow(now, 1);
   const previousWindow = reportDayWindow(now, 2);
 
@@ -232,6 +233,7 @@ export async function sendDailyUserReports(env) {
       lastSeenAt: token?.last_seen_at || null,
       todaySummary: await collectDaySummary(env.DB, user.id, basis),
       previousSummary: await collectDaySummary(env.DB, user.id, previousWindow),
+      weekendPaused: isWeekendReportDay(basis.day),
       basis,
       now
     };
