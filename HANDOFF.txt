@@ -5,6 +5,27 @@ Date: 2026-09-09
 ================================================================
 
 ================================================================
+2026-12-01 nightly  -  e-mail subject standard (Worker only, extension stays 1.2.35)
+================================================================
+Standard (Olivier, 2026-12-01): "TOOL by Gershon.AI - CLIENT - What - el1 · el2".
+  src/ga-subject.js = verbatim copy of gershonconsulting/radar supabase/functions/_shared/ga-subject.js.
+  src/email-subjects.js: TOOL, companyFor(user) (known client -> company field -> e-mail domain ->
+  "Unknown company"; client-facing weekly uses "Personal account"), personLabel, toolFromExtensionName.
+✅  Per-user daily (worker.js): "NexaShare by Gershon.AI - <Company> - Daily report <day> - [⚠ Red ·] <person> · <rate>"
+✅  All-user daily (admin-report.js): "... - All clients - Daily report <day> - <rate> · N confirmed · N failed"
+✅  Weekly user / weekly admin / weekly failure alert (weekly-report.js); icon prefix dropped, "⚠ " for red.
+✅  Held-reports alert (client-report-gate.js): no "[NexaShare]" prefix; one client -> its company.
+✅  Release notices (extension-release-notice.js): NexaShare + watched extensions (Radar/Social/Pulse/Linalysis as TOOL).
+✅  Tests: 27/27 test scripts pass (Node 22) incl. new tests/email-subjects.test.mjs (not in deploy.yml).
+    Recipients, senders and bodies unchanged. Pre-approved by Olivier ("OK all", 2026-12-01) -> squash-merged
+    by Claude on test pass; deploy.yml deploys the Worker on push to main.
+❌  Not yet converted: src/index.js (registration notice, setup reminder, legacy daily report) and
+    src/comment-knowledge.js (AI comment approval). index.js is 69 KB: too large for the connector route in one pass.
+❌  Ariel: add "node tests/email-subjects.test.mjs" to deploy.yml validate (connector cannot write workflows).
+NO  Version NOT bumped (same rule as 2026-10-23): Worker-only change; CURRENT_EXTENSION_VERSION e-mails
+    every client, application_version lives in src/index.js (not touched).
+
+================================================================
 2026-11-20 nightly  -  client report sanity gate (PR HELD, Worker only, extension stays 1.2.34)
 ================================================================
 2026-11-20 nightly/2026-11-20-nexashare-client-report-gate: 0-confirmed days caused only by
