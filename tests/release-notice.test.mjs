@@ -26,7 +26,7 @@ const email = buildReleaseNoticeEmail('1.2.28', clients);
 assert.deepEqual(email.to, ['report@gershonconsulting.com']);
 assert.match(email.from, /^GC /, 'Gershon internal report senders start with GC');
 assert.equal(email.from, RELEASE_NOTICE_FROM);
-assert.match(email.subject, /New Chrome extension available — NexaShare 1\.2\.28 — update all clients/);
+assert.match(email.subject, /^NexaShare by Gershon\.AI - All clients - New Chrome extension 1\.2\.28 - update all clients/);
 assert.match(email.text, /needs to be downloaded and installed on ALL client computers/);
 assert.match(email.text, /releases\/download\/extension-v1\.2\.28\/nexashare-extension-1\.2\.28\.zip/);
 assert.match(email.text, /3 connected, 1 already on 1\.2\.28, 2 still need the update/);
@@ -146,7 +146,7 @@ assert.equal(rows.get('radar').last_version, '1.15.0', 'failed send leaves the o
 resendOk = true;
 const announced = await checkWatchedExtensions(watchEnv, watched);
 assert.equal(announced[0].sent, '1.16.0');
-assert.match(mails.at(-1).subject, /New Chrome extension available — Radar 1\.16\.0 — update all clients/);
+assert.equal(mails.at(-1).subject, 'Radar by Gershon.AI - All clients - New Chrome extension 1.16.0 - update all clients');
 assert.match(mails.at(-1).from, /^GC /);
 assert.deepEqual(mails.at(-1).to, ['report@gershonconsulting.com']);
 const sentCount = mails.length;
@@ -155,4 +155,3 @@ assert.equal(mails.length, sentCount, 'announced once per version');
 assert.deepEqual(await checkWatchedExtensions({ DB: watchDb(new Map()) }, watched), [], 'no key: no network, nothing to do');
 
 console.log('release-notice tests passed');
-

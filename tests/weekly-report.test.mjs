@@ -24,7 +24,8 @@ assert.equal(weeklyHealth({ extensionVersion: null, runDays: 0, confirmed: 0, fa
 const user = { id: 1, name: 'Olivier Attia', email: 'olivier@example.com' };
 const activity = { extensionVersion: current, lastSeenAt: '2026-09-13 05:00:00', runDays: 7, confirmed: 2, failed: 0, skipped: 1, outcomes: [{ company_name: 'Example', status: 'confirmed', repost_url: 'https://linkedin.com/repost/1' }] };
 const userEmail = buildWeeklyUserEmail(user, activity, current, new Date('2026-09-13T06:00:00Z'));
-assert.match(userEmail.subject, /✅ NexaShare weekly report/);
+assert.match(userEmail.subject, /^NexaShare by Gershon\.AI - Gershon Consulting - Weekly report .+ - Olivier Attia · \d+ reposts · \d+ AI comment drafts/);
+assert.doesNotMatch(userEmail.subject, /^[^N]|✅|⚠/, 'green week: no icon prefix, no warning');
 assert.match(userEmail.text, /Extension run days: 7\/7/);
 assert.match(userEmail.html, /v1\.2\.18/);
 
