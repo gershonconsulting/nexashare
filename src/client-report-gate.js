@@ -12,6 +12,8 @@
 // Anything the gate cannot attribute to the operator (an unrecognised failure
 // detail) leaves the client report untouched.
 
+import { gaSubject, TOOL, companyFor } from './email-subjects.js';
+
 export const HELD_REPORT_STATUS = 'held_operator';
 
 // Ordered: first match wins. `fix` is what Gershon must do, not the client.
@@ -116,7 +118,8 @@ function escapeHtml(value) {
 //   held: [{ user: { id, name, email }, causes, today }]
 export function buildHeldReportsAlert(held, { reportDate, from, to }) {
   const n = held.length;
-  const subject = `[NexaShare] ${n} client report${n === 1 ? '' : 's'} held · ${reportDate} ET · operator-side failures to fix`;
+  // Footer of the e-mail carries "Internal · not sent to clients" (no [prefix] in the subject).
+  const subject = gaSubject(TOOL, n === 1 ? companyFor(held[0].user) : 'All clients', `Client report${n === 1 ? '' : 's'} held ${reportDate} ET`, [`⚠ ${n} held, not sent to client${n === 1 ? '' : 's'}`, 'operator-side failures to fix']);
   const textBlocks = held.map(({ user, causes, today }) => {
     const who = `${user.name || 'Unnamed'} <${user.email}> (user ${user.id})`;
     const counts = `confirmed ${Number(today?.confirmed || 0)}, failed ${Number(today?.failed || 0)}`;
