@@ -63,7 +63,7 @@ check('alert content', () => {
       causes: evaluateClientReport([], summarize([]), { ranYesterday: false }).causes }
   ];
   const a = buildHeldReportsAlert(held, { reportDate: '2026-11-18', from: 'GC NexaShare <nexashare@gershon.ai>', to: ['report@gershonconsulting.com'] });
-  assert.equal(a.subject, '[NexaShare] 2 client reports held · 2026-11-18 ET · operator-side failures to fix');
+  assert.equal(a.subject, 'NexaShare by Gershon.AI - All clients - Client reports held 2026-11-18 ET - ⚠ 2 held, not sent to clients · operator-side failures to fix');
   assert.deepEqual(a.to, ['report@gershonconsulting.com']);
   assert.match(a.text, /Tunahan Cakir <tunahan@example\.com> \(user 9\)/);
   assert.match(a.text, /Source page unavailable.*\[Phitechbio\]/);
