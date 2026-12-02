@@ -42,7 +42,7 @@ assert.equal(summarize(undefined).processed, 0);
   });
   assert.match(msg.html, /THE DAILY JOB DID NOT RUN/);
   assert.match(msg.text, /ALARM: THE DAILY JOB DID NOT RUN/);
-  assert.match(msg.subject, /^NexaShare - Olivier Attia - daily report - /, 'subject identifies the user, report type, and date');
+  assert.match(msg.subject, /^NexaShare by Gershon\.AI - Gershon Consulting - Daily report \d{4}-\d{2}-\d{2} - (⚠ Red · )?Olivier Attia · /, 'subject: tool, company, report type + date, then the user');
   assert.match(msg.html, /#b42318/, 'missed-run header renders red');
   assert.doesNotMatch(msg.html, /still monitoring your configured sources/,
     'must not reassure the reader when nothing actually ran');

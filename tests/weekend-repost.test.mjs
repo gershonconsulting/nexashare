@@ -73,7 +73,7 @@ const report=buildDailyReport({name:'Fixture'},[],[],weekend);
 assert.match(report.text,/Status: Paused/);
 assert.match(report.html,/Reposting is paused on weekends/);
 assert.doesNotMatch(report.text,/ALARM|Check the computer/);
-assert.equal(report.subject,'NexaShare - Fixture - daily report - 2026-11-28');
+assert.match(report.subject,/^NexaShare by Gershon\.AI - .+ - Daily report 2026-11-28 - (.+ · )?Fixture · /);
 assert.equal(report.to,'report@gershonconsulting.com');
 assert.equal(evaluateClientReport([],summarize([]),weekend).hold,false);
 const failures=[{status:'failed',detail:'LinkedIn login required',company_name:'Fixture',original_post_url:'https://www.linkedin.com/company/fixture/'}];
