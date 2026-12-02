@@ -6,6 +6,7 @@
 // every client computer. Clients still on an older version are listed.
 
 import { ADMIN_REPORT_TO, reportRecipients } from './admin-report.js';
+import { gaSubject, TOOL, toolFromExtensionName } from './email-subjects.js';
 
 const APP_ORIGIN = 'https://nexashare.com';
 export const RELEASE_NOTICE_FROM = 'GC NexaShare <nexashare@gershon.ai>';
@@ -103,7 +104,7 @@ export function buildReleaseNoticeEmail(version, clients = [], to = [ADMIN_REPOR
   return {
     to,
     from: RELEASE_NOTICE_FROM,
-    subject: `New Chrome extension available — NexaShare ${version} — update all clients`,
+    subject: gaSubject(TOOL, 'All clients', `New Chrome extension ${version}`, ['update all clients', outdated.length ? `${outdated.length} still to update` : '']),
     text,
     html: `<!doctype html><html><body style="margin:0;background:#eef3f8;font-family:-apple-system,Segoe UI,Arial,sans-serif;color:#0f2740"><table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center" style="padding:30px 14px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:680px;background:#fff;border-radius:16px;overflow:hidden"><tr><td style="background:#b91c1c;padding:26px;color:#fff"><div style="font-size:13px;letter-spacing:.12em;text-transform:uppercase;opacity:.9">New Chrome extension release</div><div style="font-size:26px;font-weight:800;margin-top:6px">NexaShare ${escapeHtml(version)} is available</div><div style="margin-top:10px;font-size:15px">It needs to be downloaded and installed on all client computers.</div></td></tr><tr><td style="padding:26px"><p style="text-align:center;margin:0 0 6px"><a href="${links.download}" style="display:inline-block;background:#b91c1c;color:#fff;text-decoration:none;font-weight:700;padding:13px 22px;border-radius:9px">Download NexaShare ${escapeHtml(version)}</a></p><p style="text-align:center;margin:8px 0 0;font-size:13px"><a href="${links.setup}" style="color:#FE1B04">Setup and update instructions</a></p>${notesHtml}${clientsHtml}<p style="font-size:12px;color:#8194a6;text-align:center;margin:26px 0 0">Sent automatically by the NexaShare Worker when a new extension version is released.</p></td></tr></table></td></tr></table></body></html>`
   };
@@ -259,7 +260,7 @@ export function buildWatchedReleaseEmail(extension, release, previousVersion, to
   return {
     to,
     from: WATCH_FROM,
-    subject: `New Chrome extension available — ${extension.name} ${release.version} — update all clients`,
+    subject: gaSubject(toolFromExtensionName(extension.name), 'All clients', `New Chrome extension ${release.version}`, ['update all clients']),
     text,
     html: `<!doctype html><html><body style="margin:0;background:#eef3f8;font-family:-apple-system,Segoe UI,Arial,sans-serif;color:#0f2740"><table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center" style="padding:30px 14px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:680px;background:#fff;border-radius:16px;overflow:hidden"><tr><td style="background:#b91c1c;padding:26px;color:#fff"><div style="font-size:13px;letter-spacing:.12em;text-transform:uppercase;opacity:.9">New Chrome extension release</div><div style="font-size:26px;font-weight:800;margin-top:6px">${escapeHtml(extension.name)} ${escapeHtml(release.version)} is available</div><div style="margin-top:10px;font-size:15px">Was ${escapeHtml(previousVersion)}. It needs to be downloaded and installed on all client computers.</div></td></tr><tr><td style="padding:26px">${button}<p style="text-align:center;margin:8px 0 0;font-size:13px"><a href="${escapeHtml(extension.setup)}" style="color:#FE1B04">Open the platform</a></p>${notesHtml}<p style="font-size:12px;color:#8194a6;text-align:center;margin:26px 0 0">Sent automatically by the Gershon extension release watcher.</p></td></tr></table></td></tr></table></body></html>`
   };
