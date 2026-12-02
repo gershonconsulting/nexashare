@@ -102,7 +102,7 @@ assert.equal(degraded.delivery.pendingRetries, 0);
 // --- rendering --------------------------------------------------------------
 const email = buildAdminReportEmail(data, { date: new Date('2026-09-03T06:00:00Z') });
 // Sent 06:00 UTC on Sept 3 = the ET day Sept 2, the same basis as the per-user reports.
-assert.equal(email.subject, 'NexaShare - all user report - 2026-09-02');
+assert.equal(email.subject, 'NexaShare by Gershon.AI - All clients - Daily report 2026-09-02 - 80% success · 12 confirmed · 3 failed');
 assert.match(email.text, /Counts for 2026-09-02 ET · source NexaShare reposts table/);
 assert.match(email.html, /Counts for 2026-09-02 ET · source NexaShare reposts table/);
 assert.equal(email.to, ADMIN_REPORT_TO);
@@ -163,7 +163,7 @@ assert.deepEqual(sent.to, ['report@gershonconsulting.com']);
 assert.equal(sentPayload.url, 'https://api.resend.com/emails');
 assert.deepEqual(sentPayload.body.to, ['report@gershonconsulting.com']);
 assert.equal(sentPayload.body.from, 'GC NexaShare <nexashare@gershon.ai>');
-assert.match(sentPayload.body.subject, /^NexaShare - all user report - /);
+assert.match(sentPayload.body.subject, /^NexaShare by Gershon\.AI - All clients - Daily report /);
 assert.ok(sentPayload.body.html.length > 500);
 assert.ok(runStatements.some(sql => sql.includes('INSERT INTO admin_daily_reports')), 'the send must be recorded');
 
@@ -248,13 +248,13 @@ const olivier = admin.userComparisons.find(row => row.id === 1);
 assert.deepEqual([olivier.confirmed, olivier.failed, olivier.previous_confirmed], [1, 2, 1], 'admin per-user row matches the user e-mail');
 
 const adminEmail = buildAdminReportEmail(admin);
-assert.equal(adminEmail.subject, 'NexaShare - all user report - 2026-11-05');
+assert.match(adminEmail.subject, /^NexaShare by Gershon\.AI - All clients - Daily report 2026-11-05 - /);
 assert.match(adminEmail.text, /Counts for 2026-11-05 ET · source /);
 assert.match(adminEmail.html, /Counts for 2026-11-05 ET · source /);
 
 const userEmail = buildDailyReport({ name: 'Olivier Attia', email: 'olivier@example.com' }, [], [],
   { todaySummary: user1, previousSummary: await collectDaySummary(etDb, 1, previousBasis), basis, now: etNow, ranYesterday: true, extensionVersion: '1.2.33' });
-assert.equal(userEmail.subject, 'NexaShare - Olivier Attia - daily report - 2026-11-05');
+assert.match(userEmail.subject, /^NexaShare by Gershon\.AI - Gershon Consulting - Daily report 2026-11-05 - (⚠ Red · )?Olivier Attia · /);
 assert.match(userEmail.text, /Counts for 2026-11-05 ET · source /);
 assert.match(userEmail.html, /Counts for 2026-11-05 ET · source /);
 assert.doesNotMatch(userEmail.subject + userEmail.text, /\bUTC\)|· UTC ·| UTC ·/, 'no UTC day label left in the user e-mail');
