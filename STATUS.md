@@ -1,6 +1,6 @@
 # NexaShare - STATUS
 
-Last updated: 2026-11-20 (nightly: client report gate PR, HOLD)
+Last updated: 2026-12-02 (bigger signed-in name PR, waiting)
 
 ## Current state
 - Production extension: 1.2.34 (live since 2026-11-18 12:46 UTC, release extension-v1.2.34). Worker + site deploy from `main` via `.github/workflows/deploy.yml`
@@ -19,6 +19,7 @@ Last updated: 2026-11-20 (nightly: client report gate PR, HOLD)
 - Note: 5 files were normalized CRLF->LF by the API push (whitespace-only).
 
 ## Open
+- ❌ 2026-12-02 branch ui/bigger-user-name, PR waiting for Olivier's OK: signed-in name in the header is now bigger/bold/dark (was 12px grey). CSS only.
 - ❌ HOLD PR (2026-11-20): client report sanity gate — no 0% / ACTION NEEDED e-mail to clients when every cause is
   operator-side; internal alert to report@ instead. Needs Olivier's OK (changes what clients receive).
 - ❌ Tunahan's phitechbio source needs replacing/removing (data change, not done).
