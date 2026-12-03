@@ -19,8 +19,11 @@ Standard (Olivier, 2026-12-01): "TOOL by Gershon.AI - CLIENT - What - el1 · el2
 ✅  Tests: 27/27 test scripts pass (Node 22) incl. new tests/email-subjects.test.mjs (not in deploy.yml).
     Recipients, senders and bodies unchanged. Pre-approved by Olivier ("OK all", 2026-12-01) -> squash-merged
     by Claude on test pass; deploy.yml deploys the Worker on push to main.
-❌  Not yet converted: src/index.js (registration notice, setup reminder, legacy daily report) and
-    src/comment-knowledge.js (AI comment approval). index.js is 69 KB: too large for the connector route in one pass.
+✅  2026-12-02 (PR nightly/2026-12-02-subjects-nexashare): src/index.js registration notice (to REGISTRATION_NOTIFICATION_TO, internal) ->
+    "NexaShare by Gershon.AI - <Company> - New registration - <name>" (was "New NexaShare registration: <name>"). Test added to email-subjects.test.mjs.
+SKIP (client-facing, deliberately NOT converted): src/index.js setup reminder + legacy daily repost report (both to the user's own e-mail) and
+    src/comment-knowledge.js AI-comment approval mail (to the user). Also NOTE: the per-user mails already converted on 2026-12-01
+    (worker.js per-user daily, weekly-report.js per-user weekly) reach the client; Olivier to confirm that was intended.
 ❌  Ariel: add "node tests/email-subjects.test.mjs" to deploy.yml validate (connector cannot write workflows).
 NO  Version NOT bumped (same rule as 2026-10-23): Worker-only change; CURRENT_EXTENSION_VERSION e-mails
     every client, application_version lives in src/index.js (not touched).
@@ -146,8 +149,8 @@ OK  Admin digest ("NexaShare Extension Report") and the per-user daily
     Tests: tests/admin-report.test.mjs (ET boundaries, DST, admin sum =
     per-user sum, footer). All 21 CI test scripts pass.
 NO  Version NOT bumped (same rule as 2026-10-23): no extension change in
-    this PR, and bumping CURRENT_EXTENSION_VERSION e-mails every client a
-    release notice and turns on the red update banner.
+    this PR, and bumping CURRENT_EXTENSION_VERSION e-mails every client
+    a release notice and turns on the red update banner.
 !!  Failure collapse 11-05 (0% / 79 failed) = Olivier's account only, and
     only since extension 1.2.33 (commit 5ee8998, 11-02) switched his
     account to automatic "Repost with your thoughts". See the PR body for
