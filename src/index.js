@@ -8,6 +8,7 @@ import { collectDailySeries } from './reporting.js';
 import { getIntelligence } from './intelligence.js';
 import { referralCode, attributeReferral, getReferralDashboard, handleReferralPayment } from './referrals.js';
 import { getCampaignHealth, markDeliveryProcessing, recordDeliveryOutcome } from './delivery-engine.js';
+import { gaSubject, TOOL, companyFor } from './email-subjects.js';
 import { buildAdminReportEmail, collectAdminReportData, reportRecipients, sendAdminDailyReport } from './admin-report.js';
 
 const LINKEDIN_CLIENT_ID = '78dsjq2rbcv26t';
@@ -99,7 +100,7 @@ function buildRegistrationNotification(env, user) {
   return {
     to: env.REGISTRATION_NOTIFICATION_TO,
     from: REGISTRATION_NOTIFICATION_FROM,
-    subject: `New NexaShare registration: ${name}`,
+    subject: gaSubject(TOOL, companyFor(user, 'Unknown company'), 'New registration', [name]),
     text: `A new user registered on NexaShare.\n\nName: ${name}\nEmail: ${email}\nUser ID: ${user.id}\nTeam ID: ${user.teamId}\nRegistered at: ${registeredAt}`,
     html: `<!doctype html><html><body style="margin:0;background:#f3f7fb;font-family:Arial,sans-serif;color:#172033"><table role="presentation" width="100%"><tr><td align="center" style="padding:32px 16px"><table role="presentation" width="100%" style="max-width:600px;background:#fff;border-radius:16px;overflow:hidden"><tr><td style="background:#FE1B04;color:#fff;padding:26px"><div style="font-size:25px;font-weight:800">New NexaShare registration</div></td></tr><tr><td style="padding:26px"><table width="100%" cellspacing="0" style="border-collapse:collapse"><tr><td style="padding:9px 0;color:#667085">Name</td><td style="padding:9px 0;font-weight:700">${escapeHtml(name)}</td></tr><tr><td style="padding:9px 0;color:#667085">Email</td><td style="padding:9px 0;font-weight:700">${escapeHtml(email)}</td></tr><tr><td style="padding:9px 0;color:#667085">User ID</td><td style="padding:9px 0">${escapeHtml(user.id)}</td></tr><tr><td style="padding:9px 0;color:#667085">Team ID</td><td style="padding:9px 0">${escapeHtml(user.teamId)}</td></tr><tr><td style="padding:9px 0;color:#667085">Registered at</td><td style="padding:9px 0">${escapeHtml(registeredAt)}</td></tr></table></td></tr></table></td></tr></table></body></html>`
   };
