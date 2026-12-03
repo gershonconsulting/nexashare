@@ -30,3 +30,12 @@ assert.equal(watched.subject, 'Linalysis by Gershon.AI - All clients - New Chrom
 
 for (const s of [one.subject, watched.subject]) assert.doesNotMatch(s, /^\[|\bTEST\b|\[\d+\]/);
 console.log('email subjects: all checks passed');
+
+// src/index.js: internal registration notice (REGISTRATION_NOTIFICATION_TO) uses the standard; user-facing mails untouched.
+import { readFileSync } from 'node:fs';
+const indexSrc = readFileSync(new URL('../src/index.js', import.meta.url), 'utf8');
+assert.ok(indexSrc.includes("subject: gaSubject(TOOL, companyFor(user, 'Unknown company'), 'New registration', [name]),"));
+assert.ok(!indexSrc.includes('subject: `New NexaShare registration'));
+assert.equal(gaSubject('NexaShare', companyFor({ email: 'jane@acme.io', name: 'Jane Doe' }, 'Unknown company'), 'New registration', ['Jane Doe']),
+  'NexaShare by Gershon.AI - Acme - New registration - Jane Doe');
+console.log('email-subjects.test.mjs: ok');
