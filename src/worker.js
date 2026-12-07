@@ -305,7 +305,15 @@ async function sendInternalAlert(env, message, idempotencyKey) {
   return payload.id;
 }
 
-export function dailyReportJobs(env, sendUsers = sendDailyUserReports, sendAdmin = sendAdminDailyReport) {
+// No daily report is created for a Saturday or Sunday (America/New_York):
+// the Sunday 06:00 UTC and Monday 06:00 UTC fires send nothing, neither the
+// client reports nor the admin digest. Olivier, 2026-12-07.
+export function dailyReportJobs(env, sendUsers = sendDailyUserReports, sendAdmin = sendAdminDailyReport, now = new Date()) {
+  const reportDay = reportDayWindow(now, 1).day;
+  if (isWeekendReportDay(reportDay)) {
+    console.log('Daily reports skipped: weekend reporting day', { reportDay });
+    return [Promise.resolve({ sent: 0, skipped: 'weekend', reportDay })];
+  }
   const users = Promise.resolve().then(() => sendUsers(env)).catch(error => {
     console.error('Daily user report batch failed', { message: error?.message });
     return { sent: 0, failed: 1, error: 'user_report_batch_failed' };
@@ -332,7 +340,7 @@ export default {
     })];
     if (!event?.cron || event.cron === DAILY_REPORT_CRON) {
       jobs.push(
-        ...dailyReportJobs(env)
+        ...dailyReportJobs(env, undefined, undefined, scheduledDate)
       );
     }
     if (!event?.cron || event.cron === WEEKLY_REPORT_CRON) {

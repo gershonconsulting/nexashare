@@ -3,6 +3,7 @@
 Last updated: 2026-12-02 (bigger signed-in name PR, waiting)
 
 ## Current state
+- ✅ 2026-12-07 (Olivier: "Don't create report for week-ends"): no daily report for a Saturday or Sunday (ET). The Sunday and Monday 06:00 UTC fires send neither the client reports nor the admin digest (`dailyReportJobs` in src/worker.js). Weekly report unchanged. Tests: release-routing, worker-smoke.
 - Production extension: 1.2.34 (live since 2026-11-18 12:46 UTC, release extension-v1.2.34). Worker + site deploy from `main` via `.github/workflows/deploy.yml`
   (push to main = D1 migrations + Worker deploy + extension GitHub release + release-notice e-mail).
 - ✅ PR #50 (1.2.34) merged on Olivier's OK ("All 10"); deploy ran, nexashare.com/api/health = 1.2.34.
