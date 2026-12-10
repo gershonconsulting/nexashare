@@ -76,3 +76,58 @@ assert.match(source, /func: discoverCompanyPostsViaData/);
 assert.ok(source.indexOf('func: discoverCompanyPostsViaData') < source.indexOf('const readiness = await waitForLinkedInPosts(tabId);'));
 
 console.log('company-discovery tests passed');
+
+// 1.2.36: a source saved under an old vanity that LinkedIn redirects to its current one
+// (phitech-bioinformatics -> phitech-bio) must still resolve the page id from the
+// redirected page, instead of failing with no_page_id and falling back to the DOM.
+{
+  const redirectedHtml = '<code>{"entityUrn":"urn:li:fsd_company:4242","universalName":"phitech-bio"}' +
+    ' voyagerFeedDashOrganizationalPageUpdates.22f65769d754b16c73f7c9d9a8d2fd46</code>';
+  const redirectedCalls = [];
+  globalThis.document = { cookie: 'JSESSIONID="ajax:123"' };
+  globalThis.fetch = async (url, options = {}) => {
+    redirectedCalls.push({ url, options });
+    if (url.startsWith('/company/')) {
+      return { ok: true, status: 200, url: 'https://www.linkedin.com/company/phitech-bio/posts/?feedView=all&viewAsMember=true', text: async () => redirectedHtml };
+    }
+    return { ok: true, status: 200, url: 'https://www.linkedin.com' + url, text: async () => JSON.stringify({ included: [{ entityUrn: 'urn:li:activity:7515313026304987136' }] }) };
+  };
+  const redirected = await helpers.discoverCompanyPostsViaData('phitech-bioinformatics');
+  assert.equal(redirected.ok, true, 'redirected vanity must resolve: ' + redirected.reason);
+  assert.match(redirectedCalls[1].url, /organizationalPage%3A4242\)/);
+  assert.equal(redirected.canonicalVanity, 'phitech-bio', 'reports the vanity LinkedIn redirected to');
+}
+
+// 1.2.36: discovery_failed diagnostics must say why the data route fell back and carry a
+// text-free skeleton of the page structure, so an unrecognized layout can be patched.
+{
+  const failedBlocks = source.split("crypto.randomUUID(), 'discovery_failed'").slice(1).map(block => block.slice(0, 700));
+  assert.equal(failedBlocks.length, 2);
+  for (const block of failedBlocks) assert.match(block, /discoveryFallbackReason/, 'discovery_failed records the data-route fallback reason');
+  assert.match(source, /stage === 'discovery_failed'[\s\S]{0,200}func: layoutSkeleton/, 'skeleton only captured for discovery failures');
+
+  const skeletonHelpers = new Function(`${extractFunction('layoutSkeleton')}\nreturn { layoutSkeleton };`)();
+  const node = (tag, attrs = {}, cls = '', children = [], text = 'PRIVATE TEXT') => ({
+    tagName: tag, className: cls, children, textContent: text, innerText: text,
+    getAttributeNames: () => Object.keys(attrs), getAttribute: name => attrs[name] ?? null
+  });
+  const card = node('DIV', { 'data-urn': 'urn:li:activity:7515313026304987136', 'data-view-name': 'feed-full-update', 'aria-label': 'Jane Doe post' }, 'feed-shared-update-v2 abc123 x y z', [
+    node('A', { href: 'https://www.linkedin.com/feed/update/urn:li:activity:7515313026304987136/?trk=secret' }),
+    node('SPAN', {}, 'break-words')
+  ]);
+  const main = node('MAIN', { role: 'main' }, 'scaffold', [card]);
+  globalThis.document = { querySelector: selector => (selector === 'main' ? main : null), body: main };
+  const skeleton = skeletonHelpers.layoutSkeleton();
+  const flat = JSON.stringify(skeleton);
+  assert.ok(Array.isArray(skeleton) && skeleton.length === 4, 'one entry per element');
+  assert.equal(skeleton[1].tag, 'div');
+  assert.equal(skeleton[1].depth, 1);
+  assert.deepEqual(skeleton[1].cls, ['feed-shared-update-v2', 'abc123', 'x']);
+  assert.equal(skeleton[1].attrs['data-view-name'], 'feed-full-update');
+  assert.equal(skeleton[1].attrs['data-urn'], 'urn:li:activity', 'urn kept as a type only, never the id');
+  assert.equal(skeleton[2].attrs.href, '/feed/update/', 'links kept as a path shape only');
+  assert.ok(!/PRIVATE TEXT|Jane Doe|7515313026304987136|secret/.test(flat), 'no page text, names, ids or query strings');
+  globalThis.document = { querySelector: () => null, body: null };
+  assert.deepEqual(skeletonHelpers.layoutSkeleton(), []);
+}
+console.log('company-discovery 1.2.36 checks passed');

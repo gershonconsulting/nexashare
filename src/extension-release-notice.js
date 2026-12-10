@@ -13,6 +13,10 @@ export const RELEASE_NOTICE_FROM = 'GC NexaShare <nexashare@gershon.ai>';
 
 // Plain-language notes per version. Optional: versions without notes still announce.
 export const RELEASE_NOTES = {
+  '1.2.36': [
+    'A company source saved under an old LinkedIn address that now redirects (for example phitech-bioinformatics to phitech-bio) is read from the page LinkedIn lands on, instead of failing with "post-card layout was not recognized".',
+    'When a source page still cannot be read, the diagnostic now records why the data route fell back and a text-free outline of the page structure, so a LinkedIn layout change can be patched quickly.'
+  ],
   '1.2.35': [
     'NexaShare reposting stays paused on Saturdays and Sundays (New York time), including manual runs and retries. Daily reporting continues.'
   ],
