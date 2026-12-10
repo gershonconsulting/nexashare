@@ -1,8 +1,11 @@
 # NexaShare - STATUS
 
-Last updated: 2026-12-02 (bigger signed-in name PR, waiting)
+Last updated: 2026-12-10 (extension 1.2.36: redirected company vanity + layout skeleton diagnostics)
 
 ## Current state
+- ✅ 2026-12-10 extension 1.2.36: company data discovery anchors on the page LinkedIn redirects to (PhiTech: saved vanity `phitech-bioinformatics`, LinkedIn lands on `phitech-bio` -> was failing every run with "post-card layout was not recognized"). `discovery_failed` diagnostics now carry `discoveryFallbackReason` and a text-free `state.skeleton` (tags, 3 classes, layout attributes, urn/link shapes; never text, names, ids or query strings). Tests: company-discovery.
+- ❌ 1.2.36 must be reloaded on each client automation browser (Tunahan, Markus, Thierry first).
+- ❌ Data: team 9 source id 35 vanity should become `phitech-bio` (update in the client's NexaShare source list; DB edit was not done from the session).
 - ✅ 2026-12-07 (Olivier: "Don't create report for week-ends"): no daily report for a Saturday or Sunday (ET). The Sunday and Monday 06:00 UTC fires send neither the client reports nor the admin digest (`dailyReportJobs` in src/worker.js). Weekly report unchanged. Tests: release-routing, worker-smoke.
 - Production extension: 1.2.34 (live since 2026-11-18 12:46 UTC, release extension-v1.2.34). Worker + site deploy from `main` via `.github/workflows/deploy.yml`
   (push to main = D1 migrations + Worker deploy + extension GitHub release + release-notice e-mail).

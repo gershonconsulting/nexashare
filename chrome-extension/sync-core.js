@@ -486,6 +486,7 @@ async function scrapeCompanyPostsOnce(source, recoveryAttempt = 1) {
         sourceType: source.sourceType,
         sourceName: source.name || source.vanity || '',
         recoveryAttempt,
+        discoveryFallbackReason,
         reason: readiness.reason || 'linkedin_layout_unrecognized',
         layoutFingerprint: readiness.layoutFingerprint || 'unknown',
         detectors: readiness.detectors || []
@@ -524,6 +525,7 @@ async function scrapeCompanyPostsOnce(source, recoveryAttempt = 1) {
         sourceType: source.sourceType,
         sourceName: source.name || source.vanity || '',
         recoveryAttempt,
+        discoveryFallbackReason,
         reason: 'linkedin_layout_unrecognized',
         layoutFingerprint: readiness.layoutFingerprint || extracted.layoutFingerprint || 'unknown',
         detectors: extracted.detectors || readiness.detectors || []
@@ -668,10 +670,14 @@ async function discoverCompanyPostsViaData(vanity) {
     if (!pageRes.ok) { result.reason = 'page_http_' + pageRes.status; return result; }
     if (/\/(login|uas\/login|checkpoint|authwall)/.test(new URL(pageRes.url).pathname)) { result.reason = 'signed_out'; return result; }
     if (/^\/company\/unavailable(?:\/|$)/.test(new URL(pageRes.url).pathname)) { result.reason = 'source_unavailable'; return result; }
+    // 1.2.36: LinkedIn redirects an old vanity to the current one; anchor on the page we landed on.
+    const landedVanity = decodeURIComponent((new URL(pageRes.url).pathname.match(/^\/company\/([^/]+)/) || [])[1] || '');
+    if (landedVanity && landedVanity.toLowerCase() !== String(vanity).toLowerCase()) result.canonicalVanity = landedVanity;
     const html = (await pageRes.text()).replace(/&quot;/g, '"').replace(/&#61;/g, '=');
     const queryId = (html.match(/voyagerFeedDashOrganizationalPageUpdates\.[0-9a-f]{20,}/) || [])[0];
     if (!queryId) { result.reason = 'no_query_id'; return result; }
-    const anchor = html.search(new RegExp('"universalName":"' + escapeRe(vanity) + '"', 'i'));
+    let anchor = html.search(new RegExp('"universalName":"' + escapeRe(vanity) + '"', 'i'));
+    if (anchor === -1 && result.canonicalVanity) anchor = html.search(new RegExp('"universalName":"' + escapeRe(result.canonicalVanity) + '"', 'i'));
     let pageId = '';
     if (anchor !== -1) {
       let best = Infinity;
@@ -1151,6 +1157,35 @@ async function clickAndConfirmRepostInPlace(matchText, timeZone) {
   return { confirmed: false, detail: 'NexaShare selected LinkedIn\'s direct repost choice, but LinkedIn did not provide visible confirmation.' };
 }
 
+// Injected into the LinkedIn tab. Element tags, a few class names, layout attributes and
+// link/urn SHAPES only: never text, names, post ids or query strings (private data).
+function layoutSkeleton() {
+  const root = document.querySelector('main') || document.body;
+  if (!root) return [];
+  const keep = ['role', 'data-view-name', 'data-urn', 'data-id', 'data-entity-urn', 'data-testid', 'data-finite-scroll-hotkey-item', 'componentkey', 'href'];
+  const out = [];
+  const walk = (node, depth) => {
+    if (!node || out.length >= 400 || depth > 14) return;
+    const attrs = {};
+    for (const name of node.getAttributeNames ? node.getAttributeNames() : []) {
+      if (!keep.includes(name)) continue;
+      let value = String(node.getAttribute(name) || '');
+      if (/urn|data-id/.test(name)) value = (value.match(/urn:li:[a-zA-Z_]+/) || [''])[0];
+      else if (name === 'href') {
+        let path = '';
+        try { path = new URL(value, 'https://www.linkedin.com').pathname; } catch (error) { path = ''; }
+        value = (path.match(/^\/(?:feed\/update|posts|company|in|school|showcase)\//) || [''])[0];
+      } else value = value.replace(/\d{6,}/g, '#').slice(0, 60);
+      attrs[name] = value;
+    }
+    const cls = (typeof node.className === 'string' ? node.className : '').split(/\s+/).filter(Boolean).slice(0, 3).map(c => c.slice(0, 40));
+    out.push({ depth, tag: String(node.tagName || '').toLowerCase(), cls, attrs });
+    for (const child of [...(node.children || [])]) walk(child, depth + 1);
+  };
+  walk(root, 0);
+  return out;
+}
+
 async function captureDiagnostic(tabId, traceId, stage, metadata = {}) {
   try {
     const stateResult = await chrome.scripting.executeScript({
@@ -1165,7 +1200,13 @@ async function captureDiagnostic(tabId, traceId, stage, metadata = {}) {
           .map(el => ({ role: el.getAttribute('role'), aria: el.getAttribute('aria-label'), text: (el.innerText || '').replace(/\s+/g, ' ').slice(0, 200) }))
       })
     });
-    const payload = { traceId, stage, ts: new Date().toISOString(), metadata, state: stateResult?.[0]?.result || null };
+    const state = stateResult?.[0]?.result || null;
+    if (state && stage === 'discovery_failed') {
+      // 1.2.36: text-free structure of the page, so an unrecognized LinkedIn layout can be patched.
+      const skeletonResult = await chrome.scripting.executeScript({ target: { tabId }, func: layoutSkeleton }).catch(() => null);
+      state.skeleton = skeletonResult?.[0]?.result || [];
+    }
+    const payload = { traceId, stage, ts: new Date().toISOString(), metadata, state };
     await log('info', 'diagnostic:stage', payload);
     await authenticatedFetch('/api/extension/diagnostics', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
