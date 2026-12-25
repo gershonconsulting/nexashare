@@ -1,3 +1,4 @@
+import { alreadyConfirmedByText } from './repost-identity.js';
 import { isRepostWeekend, WEEKEND_REPOST_MESSAGE } from './repost-schedule.js';
 import { handleCommentAPI, handlePublicApproval } from './comment-knowledge.js';
 import { thoughtsMode, isThoughtsPilot, generateRepostThoughts, armThoughtsSubmission, recordThoughtsOutcome } from './repost-thoughts.js';
@@ -17,7 +18,7 @@ const LINKEDIN_REDIRECT_URI = `${APP_ORIGIN}/api/auth/callback`;
 const LINKEDIN_SCOPES = 'openid profile email';
 const STRIPE_CHECKOUT_URL = 'https://buy.stripe.com/5kQdRb1rc6mvfcZ8yvcfK00';
 const SETUP_REMINDER_TYPE = 'missing_company_after_connection';
-const CURRENT_EXTENSION_VERSION = '1.2.36';
+const CURRENT_EXTENSION_VERSION = '1.2.37';
 const SETUP_REMINDER_FROM = 'NexaShare <hello@nexashare.com>';
 const DAILY_REPORT_TYPE = 'daily_repost_report';
 const REGISTRATION_NOTIFICATION_FROM = SETUP_REMINDER_FROM;
@@ -944,6 +945,10 @@ async function handleAPI(request, env, ctx) {
     if (!postUrl.startsWith('https://www.linkedin.com/')) return jsonResponse({ error: 'A LinkedIn post URL is required' }, 400);
     // Guard compatible existing collectors immediately, even before they load the new package.
     if (isRepostWeekend()) return jsonResponse({ success: true, acquired: false, reason: 'weekend_paused' });
+    // 1.2.37: the same post must never be reposted again under a new text id.
+    if (postUrl.includes('#nexashare-post=') && await alreadyConfirmedByText(env.DB, user.id, String(body.postText || '').slice(0, 1200))) {
+      return jsonResponse({ success: true, acquired: false, reason: 'already_reposted_text' });
+    }
     const claim = await markDeliveryProcessing(env.DB, { teamId: user.team_id, userId: user.id, postUrl });
     return jsonResponse({ success: true, ...claim });
   }

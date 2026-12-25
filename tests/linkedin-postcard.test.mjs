@@ -52,6 +52,7 @@ class Element {
   querySelectorAll(selector) { return this.descendants().filter(node => matches(node, selector)); }
   querySelector(selector) { return this.querySelectorAll(selector)[0] || null; }
   matches(selector) { return matches(this, selector); }
+  contains(other) { for (let node = other; node; node = node.parentElement) if (node === this) return true; return false; }
   closest(selector) { for (let node = this; node; node = node.parentElement) if (matches(node, selector)) return node; return null; }
   getBoundingClientRect() { return this.hiddenInTree ? { width: 0, height: 0 } : { width: 100, height: 20 }; }
   scrollIntoView() {}
@@ -189,7 +190,7 @@ function loadPage(html, pathname = '/company/example/posts/') {
   const extracted = page.extractCompanyPageFromDOM();
   assert.equal(extracted.posts.length, 2);
   assert.ok(extracted.posts.every(post => post.inPlace && post.matchText));
-  const target = extracted.posts.find(post => /assay platform/.test(post.matchText));
+  const target = extracted.posts.find(post => /assay platform/.test(post.text));
   assert.ok(target, 'first post discovered by text');
 
   const repost1 = page.document.byId('repost1');
@@ -232,7 +233,7 @@ for (const [control, direct, quote] of [
       .replace('id="instant1">Repost instantly', `id="instant1">${direct}`)
       .replace('Repost with your thoughts', quote);
     const page = loadPage(html);
-    const target = page.extractCompanyPageFromDOM().posts.find(post => /assay platform/.test(post.matchText));
+    const target = page.extractCompanyPageFromDOM().posts.find(post => /assay platform/.test(post.text));
     const button = page.document.byId('repost1');
     button.onClick = () => page.document.byId('menu1').removeAttribute('hidden');
     page.document.byId('instant1').onClick = () => button.setAttribute('aria-pressed', 'true');
@@ -255,7 +256,7 @@ for (const [control, direct, quote] of [
       .replace(/<div id="menu1" hidden>[^]*?<\/div><\/div>/, markusMenu);
     const page = loadPage(html);
     assert.ok(page.document.byId('thoughts1'), 'fixture carries the German thoughts option');
-    const target = page.extractCompanyPageFromDOM().posts.find(post => /assay platform/.test(post.matchText));
+    const target = page.extractCompanyPageFromDOM().posts.find(post => /assay platform/.test(post.text));
     const button = page.document.byId('repost1');
     button.onClick = () => page.document.byId('menu1').removeAttribute('hidden');
     page.document.byId('instant1').onClick = () => button.setAttribute('aria-pressed', 'true');
@@ -271,7 +272,7 @@ for (const [control, direct, quote] of [
       .replace('id="repost1">Repost', 'id="repost1">Reposten')
       .replace(/<div id="menu1" hidden>[^]*?<\/div><\/div>/, '<div id="menu1" hidden><div role="button" id="thoughts1">Mit Kommentar teilen</div></div>');
     const page = loadPage(html);
-    const target = page.extractCompanyPageFromDOM().posts.find(post => /assay platform/.test(post.matchText));
+    const target = page.extractCompanyPageFromDOM().posts.find(post => /assay platform/.test(post.text));
     page.document.byId('repost1').onClick = () => page.document.byId('menu1').removeAttribute('hidden');
     const result = inPlace ? await page.clickAndConfirmRepostInPlace(target.matchText) : await page.clickAndConfirmRepost();
     assert.equal(result.confirmed, false);

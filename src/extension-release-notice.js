@@ -13,6 +13,11 @@ export const RELEASE_NOTICE_FROM = 'GC NexaShare <nexashare@gershon.ai>';
 
 // Plain-language notes per version. Optional: versions without notes still announce.
 export const RELEASE_NOTES = {
+  '1.2.37': [
+    'The same post is no longer reposted again on later days. Its identity no longer contains the "2d" age that LinkedIn shows, and the server refuses a post whose text this person already reposted.',
+    'Fixes most "could not find this post again" failures: posts are now recognised when Chrome returns the page text without spaces, which happens in a window that is not being drawn.',
+    'Each post on a page is read as its own card instead of the whole feed, and posts older than 30 days are skipped as intended.'
+  ],
   '1.2.36': [
     'A company source saved under an old LinkedIn address that now redirects (for example phitech-bioinformatics to phitech-bio) is read from the page LinkedIn lands on, instead of failing with "post-card layout was not recognized".',
     'When a source page still cannot be read, the diagnostic now records why the data route fell back and a text-free outline of the page structure, so a LinkedIn layout change can be patched quickly.'

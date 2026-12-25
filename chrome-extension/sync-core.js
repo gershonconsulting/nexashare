@@ -253,6 +253,7 @@ async function runFullSyncUnlocked({ trigger = 'manual' } = {}) {
       for (const post of posts) {
         if (!post.url || seen.has(post.id)) continue;
         const postedMs = activityTimeMs(post.id);
+        if (post.ageDays > MAX_POST_AGE_DAYS) continue;
         if (postedMs && Date.now() - postedMs > MAX_POST_AGE_DAYS * 86400000) continue;
         if (post.alreadyReposted) {
           outcomes.push(outcomeFor( post, 'already_reposted', 'LinkedIn already showed this post as reposted.'));
@@ -265,9 +266,14 @@ async function runFullSyncUnlocked({ trigger = 'manual' } = {}) {
           const claim = await authenticatedFetch('/api/extension/deliveries/processing', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ postUrl: deliveryPostUrl(post) })
+            body: JSON.stringify({ postUrl: deliveryPostUrl(post), postText: post.text || '' })
           });
           if (claim.reason === 'weekend_paused') break;
+          if (claim.reason === 'already_reposted_text') {
+            await log('info', 'repost:already-done', { postId: post.id });
+            rememberPost(seen, post.id);
+            continue;
+          }
           if (claim.acquired !== true) {
             await log('info', 'repost:claim-blocked', { postId: post.id });
             continue;
@@ -733,6 +739,23 @@ async function discoverCompanyPostsViaData(vanity) {
 }
 
 function extractCompanyPageFromDOM() {
+  function repostTextKey(value, limit = 300) {
+    // Identity of a post read from LinkedIn's page. It must be the same whether Chrome returned
+    // the text with or without line breaks (an unpainted window returns none), and tomorrow as
+    // well as today: page header, "2d" age, Follow labels and reaction counts are not part of it.
+    let s = String(value || '').toLowerCase().replace(/[\s\u200b-\u200f\ufeff\u00ad•·]+/g, '');
+    const parts = s.split(/feedpost|postdufild['’]actualité|feedbeitrag|beitragimfeed|publicacióndelfeed|postdelfeed/);
+    if (parts.length > 1) s = parts[0].length > 400 ? parts[0] : parts[1];
+    s = s.replace(/^.{0,60}?(?:sortby:|classerpar:|sortierennach:)(?:top|recent|populaire|récent|relevanteste)?/, '');
+    const footer = s.search(/(?:like|j['’]aime|gefälltmir|recomendar|consiglia)(?:comment|kommentieren|comentar|repost|teilen)/);
+    if (footer > 0) s = s.slice(0, footer);
+    return s
+      .replace(/\d[\d,.]*(?:reactions?|réactions?|comments?|commentaires?|kommentare?|reposts?|republications?)/g, '')
+      .replace(/\d{1,3}(?:minutes?|mois|min|mo|sem|std|tage?|hours?|days?|weeks?|months?|yr|hr|[smhdwyj])/g, '')
+      .replace(/follow(?:ing)?|suivre|folgen|edited|modifié|bearbeitet|…more|…voirplus|…plus|…mehranzeigen/g, '')
+      .replace(/[\d,.]+$/, '')
+      .slice(0, limit);
+  }
   const byId = new Map();
   const detectors = new Set();
   const candidateCards = new Set();
@@ -808,6 +831,18 @@ function extractCompanyPageFromDOM() {
   }
 
   if (!byId.size) {
+    const DAYS = { mois: 30, months: 30, month: 30, mo: 30, sem: 7, weeks: 7, week: 7, w: 7, yr: 365, y: 365, days: 1, day: 1, d: 1, j: 1 };
+    // Age shown in the post header; 0 when it is under a day or unknown.
+    const ageDaysOf = value => {
+      const head = value.replace(/\s+/g, '').toLowerCase().split(/feedpost|postdufild['’]actualité/).slice(-1)[0].slice(0, 260);
+      const age = head.match(/(\d{1,3})(mois|months?|min|mo|sem|weeks?|yr|days?|std|[smhdwyj])/);
+      return age ? Number(age[1]) * (DAYS[age[2]] || 0) : 0;
+    };
+    // The post's own Repost button, not a "12 reposts" count.
+    const isPostControl = node => /repost|reshare/i.test(node.getAttribute('data-view-name') || '') ||
+      node.classList.contains('social-reshare-button') ||
+      [node.getAttribute('aria-label') || '', node.textContent || ''].some(value =>
+        /^(?:repost|reshare|republier|reposter|reposten|erneut teilen|volver a publicar|ripubblica|ricondividi)$/i.test(value.trim()));
     const stripPostHeader = value => {
       const head = value.slice(0, 140);
       const marker = head.indexOf('•');
@@ -826,12 +861,16 @@ function extractCompanyPageFromDOM() {
       return /repost|reshare|republier|republication|reposter|reposten|teilen|erneut teilen|volver a publicar|ripubblica|ricondividi/i.test(value);
     });
 
+    const inMenu = node => !!node.closest('[hidden], [role="menu"], .artdeco-dropdown__content');
+    const postControls = semanticControls.filter(node => isPostControl(node) && !inMenu(node));
     for (const control of semanticControls) {
       let node = control;
       let card = null;
       for (let depth = 0; depth < 14 && node; depth++) {
         node = node.parentElement;
         if (!node) break;
+        // A second post's Repost button means we climbed out of the card into the whole feed.
+        if (postControls.some(other => other !== control && node.contains(other) && !other.contains(control) && !control.contains(other))) break;
         const textLength = (node.innerText || '').replace(/\s+/g, ' ').trim().length;
         if (textLength >= 40 && textLength <= 12000) card = node;
         if (node.tagName === 'ARTICLE' || node.hasAttribute('data-urn')) break;
@@ -840,8 +879,9 @@ function extractCompanyPageFromDOM() {
       const cardText = (card.innerText || '').replace(/\s+/g, ' ').replace(/^Feed post\s*/i, '').trim();
       const bodyText = stripPostHeader(cardText);
       if (!bodyText) continue;
-      const matchText = bodyText.slice(0, 240);
-      const id = hashText(matchText);
+      const matchText = repostTextKey(cardText);
+      if (matchText.length < 20) continue;
+      const id = 'k' + hashText(matchText);
       if (byId.has(id)) continue;
       detectors.add('text-hash-fallback');
       byId.set(id, {
@@ -849,6 +889,7 @@ function extractCompanyPageFromDOM() {
         url: location.href.split('#')[0],
         inPlace: true,
         matchText,
+        ageDays: ageDaysOf(cardText),
         text: bodyText.slice(0, 1200),
         alreadyReposted: control.getAttribute('aria-pressed') === 'true' ||
           /undo repost|remove repost|annuler la republication|supprimer la republication|repost rückgängig|repost entfernen|deshacer republicación|eliminar republicación|annulla ripubblicazione|rimuovi ripubblicazione/i.test(control.getAttribute('aria-label') || '')
@@ -1031,6 +1072,23 @@ async function clickAndConfirmRepost(timeZone) {
 }
 
 async function clickAndConfirmRepostInPlace(matchText, timeZone) {
+  function repostTextKey(value, limit = 300) {
+    // Identity of a post read from LinkedIn's page. It must be the same whether Chrome returned
+    // the text with or without line breaks (an unpainted window returns none), and tomorrow as
+    // well as today: page header, "2d" age, Follow labels and reaction counts are not part of it.
+    let s = String(value || '').toLowerCase().replace(/[\s\u200b-\u200f\ufeff\u00ad•·]+/g, '');
+    const parts = s.split(/feedpost|postdufild['’]actualité|feedbeitrag|beitragimfeed|publicacióndelfeed|postdelfeed/);
+    if (parts.length > 1) s = parts[0].length > 400 ? parts[0] : parts[1];
+    s = s.replace(/^.{0,60}?(?:sortby:|classerpar:|sortierennach:)(?:top|recent|populaire|récent|relevanteste)?/, '');
+    const footer = s.search(/(?:like|j['’]aime|gefälltmir|recomendar|consiglia)(?:comment|kommentieren|comentar|repost|teilen)/);
+    if (footer > 0) s = s.slice(0, footer);
+    return s
+      .replace(/\d[\d,.]*(?:reactions?|réactions?|comments?|commentaires?|kommentare?|reposts?|republications?)/g, '')
+      .replace(/\d{1,3}(?:minutes?|mois|min|mo|sem|std|tage?|hours?|days?|weeks?|months?|yr|hr|[smhdwyj])/g, '')
+      .replace(/follow(?:ing)?|suivre|folgen|edited|modifié|bearbeitet|…more|…voirplus|…plus|…mehranzeigen/g, '')
+      .replace(/[\d,.]+$/, '')
+      .slice(0, limit);
+  }
   const isVisible = item => {
     const box = item?.getBoundingClientRect?.();
     return !!box && box.width > 0 && box.height > 0 && getComputedStyle(item).visibility !== 'hidden' && getComputedStyle(item).display !== 'none';
@@ -1062,7 +1120,8 @@ async function clickAndConfirmRepostInPlace(matchText, timeZone) {
     return item.classList.contains('social-reshare-button');
   };
 
-  const wanted = String(matchText || '').replace(/\s+/g, ' ').trim().slice(0, 240).toLowerCase();
+  const wanted = repostTextKey(matchText);
+  const sameText = item => repostTextKey(item.innerText || '').includes(wanted.slice(0, 240));
   const anchors = [...document.querySelectorAll('[aria-label], [data-view-name]')]
     .filter(node => {
       const value = ((node.getAttribute('aria-label') || '') + ' ' + (node.getAttribute('data-view-name') || '')).trim();
@@ -1077,11 +1136,7 @@ async function clickAndConfirmRepostInPlace(matchText, timeZone) {
       if (node && [...node.querySelectorAll('button, [role="button"]')].some(isRepostControl)) { candidate = node; break; }
     }
     if (!candidate) continue;
-    const raw = (candidate.innerText || '').replace(/\s+/g, ' ').replace(/^Feed post\s*/i, '').trim();
-    const head = raw.slice(0, 140);
-    const marker = head.indexOf('•');
-    const text = (marker === -1 ? raw : raw.slice(marker + 1)).replace(/^[\s·]+/, '').trim().toLowerCase();
-    if (!wanted || text.slice(0, 240) === wanted || text.includes(wanted.slice(0, 120))) { card = candidate; break; }
+    if (!wanted || sameText(candidate)) { card = candidate; break; }
   }
 
   // Fallback: re-find the card exactly the way extractCompanyPageFromDOM's text-hash
@@ -1097,21 +1152,22 @@ async function clickAndConfirmRepostInPlace(matchText, timeZone) {
       if (node.matches('[data-view-name*="repost"], [data-view-name*="reshare"], .social-reshare-button')) return true;
       return discoveryRepost.test((node.getAttribute('aria-label') || '') + ' ' + (node.textContent || ''));
     });
+    const isPostControl = node => isRepostControl(node) ||
+      /^(?:repost|reshare|republier|reposter|reposten|erneut teilen|volver a publicar|ripubblica|ricondividi)$/i.test((node.textContent || '').trim());
     for (const control of controlsForFallback) {
       let node = control;
       let candidate = null;
       for (let depth = 0; depth < 14 && node; depth++) {
         node = node.parentElement;
         if (!node) break;
+        // Same boundary as discovery: never climb into a second post.
+        if (controlsForFallback.some(other => other !== control && isPostControl(other) && !other.closest('[hidden], [role="menu"], .artdeco-dropdown__content') && node.contains(other) && !other.contains(control) && !control.contains(other))) break;
         const textLength = (node.innerText || '').replace(/\s+/g, ' ').trim().length;
         if (textLength >= 40 && textLength <= 12000) candidate = node;
         if (node.tagName === 'ARTICLE' || node.hasAttribute('data-urn')) break;
       }
       if (!candidate) continue;
-      const raw = (candidate.innerText || '').replace(/\s+/g, ' ').replace(/^Feed post\s*/i, '').trim();
-      const marker = raw.slice(0, 140).indexOf('•');
-      const text = (marker === -1 ? raw : raw.slice(marker + 1)).replace(/^[\s·]+/, '').trim().toLowerCase();
-      if (text.slice(0, 240) !== wanted && !text.includes(wanted.slice(0, 120))) continue;
+      if (!sameText(candidate)) continue;
       const label = (control.getAttribute('aria-label') || '') + ' ' + (control.getAttribute('data-view-name') || '') + ' ' + (control.textContent || '');
       if (!isVisible(control) || labelled(control, isCommentShare)) continue;
       if (!isRepostControl(control) && !strictRepost.test(label)) continue;
@@ -1340,6 +1396,23 @@ function sleep(milliseconds) {
 
 // Account-gated quote repost path. Plain repost functions above remain unchanged.
 async function openThoughtsComposer(thoughts, postId, matchText, marker) {
+  function repostTextKey(value, limit = 300) {
+    // Identity of a post read from LinkedIn's page. It must be the same whether Chrome returned
+    // the text with or without line breaks (an unpainted window returns none), and tomorrow as
+    // well as today: page header, "2d" age, Follow labels and reaction counts are not part of it.
+    let s = String(value || '').toLowerCase().replace(/[\s\u200b-\u200f\ufeff\u00ad•·]+/g, '');
+    const parts = s.split(/feedpost|postdufild['’]actualité|feedbeitrag|beitragimfeed|publicacióndelfeed|postdelfeed/);
+    if (parts.length > 1) s = parts[0].length > 400 ? parts[0] : parts[1];
+    s = s.replace(/^.{0,60}?(?:sortby:|classerpar:|sortierennach:)(?:top|recent|populaire|récent|relevanteste)?/, '');
+    const footer = s.search(/(?:like|j['’]aime|gefälltmir|recomendar|consiglia)(?:comment|kommentieren|comentar|repost|teilen)/);
+    if (footer > 0) s = s.slice(0, footer);
+    return s
+      .replace(/\d[\d,.]*(?:reactions?|réactions?|comments?|commentaires?|kommentare?|reposts?|republications?)/g, '')
+      .replace(/\d{1,3}(?:minutes?|mois|min|mo|sem|std|tage?|hours?|days?|weeks?|months?|yr|hr|[smhdwyj])/g, '')
+      .replace(/follow(?:ing)?|suivre|folgen|edited|modifié|bearbeitet|…more|…voirplus|…plus|…mehranzeigen/g, '')
+      .replace(/[\d,.]+$/, '')
+      .slice(0, limit);
+  }
   const visible=node=>{const b=node?.getBoundingClientRect?.();return !!b&&b.width>0&&b.height>0&&getComputedStyle(node).display!=='none'&&getComputedStyle(node).visibility!=='hidden'};
   const norm=value=>String(value||'').replace(/\s+/g,' ').trim();
   const labels=node=>[node.getAttribute('aria-label')||'',node.textContent||''].map(norm);
@@ -1348,14 +1421,14 @@ async function openThoughtsComposer(thoughts, postId, matchText, marker) {
   // LinkedIn can wrap the real <button> in a role="button" element; count each nested pair once (keep the innermost, clickable node).
   const innermost=list=>list.filter(node=>!list.some(other=>other!==node&&node.contains?.(other)));
   const controls=innermost([...document.querySelectorAll('button,[role="button"]')].filter(visible).filter(node=>!labels(node).some(quote)&&(/repost|reshare/.test(node.getAttribute('data-view-name')||'')||labels(node).some(v=>/^(?:repost|reshare|republier|reposter|reposten|erneut teilen|volver a publicar|ripubblica|ricondividi)(?:\s|$)/i.test(v)))));
-  const wanted=norm(matchText).toLowerCase().slice(0,120);
+  const wanted=repostTextKey(matchText).slice(0,240);
   const matching=controls.filter(button=>{
     let node=button;
     for(let depth=0;depth<14&&node;depth++,node=node.parentElement){
       const urn=(node.getAttribute?.('data-urn')||'')+' '+(node.getAttribute?.('data-id')||'');
       if(postId && /^\d+$/.test(postId) && urn.includes(postId))return true;
-      const text=norm(node.innerText||node.textContent).toLowerCase();
-      if(wanted && text.length<12000 && text.includes(wanted) && [...node.querySelectorAll('button,[role="button"]')].filter(c=>controls.includes(c)).length===1)return true;
+      const text=norm(node.innerText||node.textContent);
+      if(wanted && text.length<12000 && repostTextKey(text).includes(wanted) && [...node.querySelectorAll('button,[role="button"]')].filter(c=>controls.includes(c)).length===1)return true;
     }
     return !wanted && !postId && controls.length===1;
   });
