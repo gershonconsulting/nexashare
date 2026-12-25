@@ -1,8 +1,10 @@
 # NexaShare - STATUS
 
-Last updated: 2026-12-10 (extension 1.2.36: redirected company vanity + layout skeleton diagnostics)
+Last updated: 2026-12-25 (extension 1.2.37 prepared: stable post identity, not released)
 
 ## Current state
+- ❌ 2026-12-25 extension 1.2.37, PR waiting for Olivier's OK (merge = release + red update banner for every member): a post without an activity id was identified by the feed header plus its age, so it got a new id each day (Dec 14-25: 15 repeat reposts of 12 posts) and was never found again when Chrome returned text without spaces (85 of 85 failed). New key in src/repost-identity.js (three injected copies in sync-core.js, checked by tests/repost-identity.test.mjs), one card per post, 30-day limit applied, server refuses a text already reposted. After release: reload on each collection browser.
+- ✅ 2026-12-25 `npm test` runs every test file (it type-checked folders that do not exist and always failed).
 - ✅ 2026-12-10 extension 1.2.36: company data discovery anchors on the page LinkedIn redirects to (PhiTech: saved vanity `phitech-bioinformatics`, LinkedIn lands on `phitech-bio` -> was failing every run with "post-card layout was not recognized"). `discovery_failed` diagnostics now carry `discoveryFallbackReason` and a text-free `state.skeleton` (tags, 3 classes, layout attributes, urn/link shapes; never text, names, ids or query strings). Tests: company-discovery.
 - ❌ 1.2.36 must be reloaded on each client automation browser (Tunahan, Markus, Thierry first).
 - ❌ Data: team 9 source id 35 vanity should become `phitech-bio` (update in the client's NexaShare source list; DB edit was not done from the session).

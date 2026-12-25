@@ -14,7 +14,7 @@
     "db:generate": "drizzle-kit generate",
     "db:studio": "drizzle-kit studio",
     "db:check": "node -e \"console.log('Database check passed!')\"",
-    "test": "echo 'Running sandbox tests...' && npm run check",
+    "test": "node scripts/run-tests.mjs",
     "clean": "rm -rf node_modules dist .cache",
     "reset": "npm run clean && npm install",
     "logs": "tail -f logs/app.log"
