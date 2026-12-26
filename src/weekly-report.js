@@ -10,7 +10,8 @@ const ADMIN_REPORT_TO = 'report@gershonconsulting.com';
 // (Olivier, 2026-12-26). They stay in the internal administrator report.
 export const ENDED_CLIENT_USER_IDS = new Set([
   2, // Enzymicals
-  9  // PhiTech
+  9, // PhiTech
+  8  // Flying Secoya
 ]);
 
 function escapeHtml(value) {
