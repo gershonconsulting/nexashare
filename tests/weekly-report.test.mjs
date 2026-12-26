@@ -91,7 +91,7 @@ assert.match(sent[0].headers['Idempotency-Key'], /nexashare-weekly-user-1/);
 
 // Ended clients (Enzymicals 2, PhiTech 9) get no weekly e-mail; everyone else still does,
 // and the administrator report still lists all of them.
-assert.deepEqual([...ENDED_CLIENT_USER_IDS], [2, 9]);
+assert.deepEqual([...ENDED_CLIENT_USER_IDS], [2, 9, 8]);
 sent.length = 0;
 const roster = [1, 2, 3, 9, 10].map(id => ({ id, name: `User ${id}`, email: `user${id}@example.com` }));
 const rosterDb = { prepare(sql) {
