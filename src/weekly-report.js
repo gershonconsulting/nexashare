@@ -6,6 +6,13 @@ const REPORT_FROM = 'NexaShare <nexashare@gershon.ai>';
 const ADMIN_REPORT_FROM = 'GC NexaShare <nexashare@gershon.ai>';   // internal admin digest: GC prefix
 const ADMIN_REPORT_TO = 'report@gershonconsulting.com';
 
+// Ended Gershon clients keep their account but no longer receive the weekly e-mail
+// (Olivier, 2026-12-26). They stay in the internal administrator report.
+export const ENDED_CLIENT_USER_IDS = new Set([
+  2, // Enzymicals
+  9  // PhiTech
+]);
+
 function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>"']/g, character => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;'
@@ -184,6 +191,7 @@ export async function sendSundayReports(env, currentVersion, options = {}) {
   for (const user of users) {
     const data = await collectUserWeek(env.DB, user, date);
     adminRows.push({ ...user, ...data });
+    if (ENDED_CLIENT_USER_IDS.has(Number(user.id))) continue;
     try {
       await sendWithResend(env, buildWeeklyUserEmail(user, data, currentVersion, date), `nexashare-weekly-user-${user.id}-${key}`);
       userReportsSent++;

@@ -3,6 +3,8 @@
 Last updated: 2026-12-25 (extension 1.2.37 prepared: stable post identity, not released)
 
 ## Current state
+- ✅ 2026-12-26 weekly client e-mail no longer goes to ended clients Enzymicals (user 2) and PhiTech (user 9): `ENDED_CLIENT_USER_IDS` in src/weekly-report.js. Still in the admin report.
+- ❌ PhiTech (user 9) still has its daily report switch and one source on; not changed, waiting for Olivier's OK.
 - ❌ 2026-12-25 extension 1.2.37, PR waiting for Olivier's OK (merge = release + red update banner for every member): a post without an activity id was identified by the feed header plus its age, so it got a new id each day (Dec 14-25: 15 repeat reposts of 12 posts) and was never found again when Chrome returned text without spaces (85 of 85 failed). New key in src/repost-identity.js (three injected copies in sync-core.js, checked by tests/repost-identity.test.mjs), one card per post, 30-day limit applied, server refuses a text already reposted. After release: reload on each collection browser.
 - ✅ 2026-12-25 `npm test` runs every test file (it type-checked folders that do not exist and always failed).
 - ✅ 2026-12-10 extension 1.2.36: company data discovery anchors on the page LinkedIn redirects to (PhiTech: saved vanity `phitech-bioinformatics`, LinkedIn lands on `phitech-bio` -> was failing every run with "post-card layout was not recognized"). `discovery_failed` diagnostics now carry `discoveryFallbackReason` and a text-free `state.skeleton` (tags, 3 classes, layout attributes, urn/link shapes; never text, names, ids or query strings). Tests: company-discovery.
