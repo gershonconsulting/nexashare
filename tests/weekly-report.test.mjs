@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { ENDED_CLIENT_USER_IDS, buildWeeklyAdminEmail, buildWeeklyUserEmail, isSunday, isWeeklyReportTime, sendSundayReports, weeklyHealth, weekKey } from '../src/weekly-report.js';
+import { buildWeeklyAdminEmail, buildWeeklyUserEmail, isSunday, isWeeklyReportTime, sendSundayReports, weeklyHealth, weekKey } from '../src/weekly-report.js';
 
 const current = '1.2.18';
 assert.equal(isSunday(new Date('2026-09-13T06:00:00Z')), true);
@@ -90,8 +90,7 @@ assert.equal(sent[1].body.to[0], 'report@gershonconsulting.com');
 assert.match(sent[0].headers['Idempotency-Key'], /nexashare-weekly-user-1/);
 
 // Ended clients (Enzymicals 2, PhiTech 9) get no weekly e-mail; everyone else still does,
-// and the administrator report still lists all of them.
-assert.deepEqual([...ENDED_CLIENT_USER_IDS], [2, 9, 8]);
+// and the administrator report no longer lists them.
 sent.length = 0;
 const roster = [1, 2, 3, 9, 10].map(id => ({ id, name: `User ${id}`, email: `user${id}@example.com` }));
 const rosterDb = { prepare(sql) {
@@ -101,8 +100,8 @@ const rosterDb = { prepare(sql) {
 const endedResult = await sendSundayReports({ DB: rosterDb, RESEND_API_KEY: 'test' }, current, { date: new Date('2026-12-27T13:00:00Z') });
 assert.deepEqual(endedResult, { userReportsSent: 3, adminReportSent: 1, failed: 0, eligibleUsers: 5 });
 assert.deepEqual(sent.map(item => item.body.to[0]), ['user1@example.com', 'user3@example.com', 'user10@example.com', 'report@gershonconsulting.com']);
-assert.match(sent.at(-1).body.text, /user2@example\.com/);
-assert.match(sent.at(-1).body.text, /user9@example\.com/);
+assert.match(sent.at(-1).body.text, /user3@example\.com/);
+assert.doesNotMatch(sent.at(-1).body.text, /user[29]@example\.com/);
 globalThis.fetch = originalFetch;
 
 console.log('Weekly report tests passed');

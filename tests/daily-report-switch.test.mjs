@@ -16,10 +16,10 @@ assert.match(mig, /SET daily_report_enabled = 0\s+WHERE id = 7 AND lower\(email\
 const p = buildProgress({ users: [
   { id: 7, name: 'Anne', email: 'a@x', daily_report_enabled: 0 },
   { id: 1, name: 'Olivier', email: 'o@x', daily_report_enabled: 1 },
-  { id: 2, name: 'Legacy', email: 'l@x' }
+  { id: 20, name: 'Legacy', email: 'l@x' }
 ], days: 7 });
 const by = Object.fromEntries(p.users.map(u => [u.id, u.daily_report_enabled]));
-assert.deepEqual(by, { 7: false, 1: true, 2: true });
+assert.deepEqual(by, { 7: false, 1: true, 20: true });
 
 // Admin switch rejects non-admins / bad origin / wrong method.
 const req = (method, origin) => new Request('https://nexashare.com/api/admin/daily-report-switch', { method, headers: origin ? { Origin: origin } : {} });

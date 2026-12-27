@@ -3,6 +3,7 @@
 Last updated: 2026-12-25 (extension 1.2.37 prepared: stable post identity, not released)
 
 ## Current state
+- ❌ 2026-12-27 PR waiting for Olivier's OK: ended clients (src/ended-clients.js: users 2, 9, 8) cannot sign in and are not listed on the admin page or in the admin daily/weekly reports. No data deleted; remove the id to restore a client. Test fixtures must not use ids 2, 8, 9 as active users.
 - ✅ 2026-12-26 weekly client e-mail no longer goes to ended clients Enzymicals (user 2) and PhiTech (user 9): `ENDED_CLIENT_USER_IDS` in src/weekly-report.js. Still in the admin report.
 - ✅ 2026-12-26 Enzymicals (user 2), PhiTech (user 9) and Flying Secoya (user 8) are no longer clients (Olivier): daily report off, sources off, extension disconnected; flyingsecoya also off as a source of Gershon's own account. Accounts and history kept. Flying Secoya added to `ENDED_CLIENT_USER_IDS`.
 - ❌ 2026-12-25 extension 1.2.37, PR waiting for Olivier's OK (merge = release + red update banner for every member): a post without an activity id was identified by the feed header plus its age, so it got a new id each day (Dec 14-25: 15 repeat reposts of 12 posts) and was never found again when Chrome returned text without spaces (85 of 85 failed). New key in src/repost-identity.js (three injected copies in sync-core.js, checked by tests/repost-identity.test.mjs), one card per post, 30-day limit applied, server refuses a text already reposted. After release: reload on each collection browser.
