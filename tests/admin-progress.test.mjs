@@ -27,7 +27,7 @@ const p = buildProgress({
   today,
   users: [
     { id: 1, name: 'Olivier', email: 'o@x.com', team_id: 10, team_name: 'Gershon', created_at: '2026-08-01' },
-    { id: 2, name: 'Stalled Sam', email: 's@x.com', team_id: 20, team_name: 'Acme' },
+    { id: 20, name: 'Stalled Sam', email: 's@x.com', team_id: 20, team_name: 'Acme' },
     { id: 3, name: 'New Nora', email: 'n@x.com', team_id: 30 }
   ],
   daily: [
@@ -35,15 +35,15 @@ const p = buildProgress({
     { user_id: 1, day: '2026-09-21', status: 'failed', n: 1 },
     { user_id: 1, day: '2026-09-21', status: 'already_reposted', n: 2 },
     { user_id: 1, day: '2026-09-10', status: 'confirmed', n: 1 },
-    { user_id: 2, day: '2026-09-12', status: 'confirmed', n: 2 },
-    { user_id: 2, day: '2026-09-20', status: 'skipped', n: 4 },
+    { user_id: 20, day: '2026-09-12', status: 'confirmed', n: 2 },
+    { user_id: 20, day: '2026-09-20', status: 'skipped', n: 4 },
     { user_id: 1, day: '2026-08-01', status: 'confirmed', n: 99 }, // outside range: ignored
     { user_id: 99, day: '2026-09-21', status: 'confirmed', n: 5 }  // unknown user: ignored
   ],
   totals: [
     { user_id: 1, status: 'confirmed', n: 104, last_confirmed_at: '2026-09-21T09:00:00Z', last_attempt_at: '2026-09-21T09:00:00Z' },
     { user_id: 1, status: 'failed', n: 1, last_confirmed_at: null, last_attempt_at: '2026-09-21T09:00:00Z' },
-    { user_id: 2, status: 'confirmed', n: 2, last_confirmed_at: '2026-09-12 10:00:00', last_attempt_at: '2026-09-20' }
+    { user_id: 20, status: 'confirmed', n: 2, last_confirmed_at: '2026-09-12 10:00:00', last_attempt_at: '2026-09-20' }
   ],
   extensions: [{ user_id: 1, extension_version: '1.2.18', last_seen_at: '2026-09-22 06:00:00' }],
   companies: [{ team_id: 10, n: 4 }]
@@ -67,7 +67,7 @@ assert.equal(first.extension_version, '1.2.18');
 assert.equal(first.all_time.confirmed, 104);
 assert.equal(first.period.confirmed, 4);
 
-const sam = p.users.find(u => u.id === 2);
+const sam = p.users.find(u => u.id === 20);
 assert.equal(sam.status, 'stalled', 'confirmed 10 days ago, nothing since');
 assert.equal(sam.last7.confirmed, 0);
 assert.equal(sam.trend, -2);

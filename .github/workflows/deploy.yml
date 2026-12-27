@@ -52,6 +52,7 @@ jobs:
           node tests/workspace-browser.test.mjs
           node tests/content-guards.mjs
           node tests/daily-report-switch.test.mjs
+          node tests/ended-clients.test.mjs
 
       - name: Run proof-of-concept target checks
         run: node tests/access-policy.test.mjs

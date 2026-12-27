@@ -10,6 +10,7 @@ import { getIntelligence } from './intelligence.js';
 import { referralCode, attributeReferral, getReferralDashboard, handleReferralPayment } from './referrals.js';
 import { getCampaignHealth, markDeliveryProcessing, recordDeliveryOutcome } from './delivery-engine.js';
 import { gaSubject, TOOL, companyFor } from './email-subjects.js';
+import { isEndedClient } from './ended-clients.js';
 import { buildAdminReportEmail, collectAdminReportData, reportRecipients, sendAdminDailyReport } from './admin-report.js';
 
 const LINKEDIN_CLIENT_ID = '78dsjq2rbcv26t';
@@ -288,6 +289,10 @@ async function handleAuth(request, env, ctx) {
           ).bind(verifiedEmail).first()
         : null;
 
+      if (isEndedClient(linkedInUser?.id) || isEndedClient(emailUser?.id)) {
+        return Response.redirect(`${APP_ORIGIN}/login.html?error=${encodeURIComponent('This account is closed. Please contact Gershon Consulting.')}`, 302);
+      }
+
       // Reconcile a LinkedIn identity change back to the existing NexaShare
       // account when LinkedIn confirms the same email address.
       let existingUser = linkedInUser || emailUser || null;
@@ -377,23 +382,25 @@ async function handleAuth(request, env, ctx) {
 async function getUser(request, env) {
   const session = getCookie(request, 'session');
   if (!session) return null;
-  return env.DB.prepare(
+  const user = await env.DB.prepare(
     `SELECT u.*, t.name AS team_name
      FROM sessions s JOIN users u ON u.id = s.user_id
      LEFT JOIN teams t ON u.team_id = t.id
      WHERE s.token_hash = ? AND s.revoked_at IS NULL AND s.expires_at > datetime('now')`
   ).bind(await sha256(session)).first();
+  return isEndedClient(user?.id) ? null : user;
 }
 
 async function getExtensionUser(request, env) {
   const auth = request.headers.get('Authorization') || '';
   if (!auth.startsWith('Bearer ')) return null;
-  return env.DB.prepare(
+  const user = await env.DB.prepare(
     `SELECT u.*, t.name AS team_name
      FROM extension_tokens e JOIN users u ON u.id = e.user_id
      LEFT JOIN teams t ON u.team_id = t.id
      WHERE e.token_hash = ? AND e.revoked_at IS NULL`
   ).bind(await sha256(auth.slice(7))).first();
+  return isEndedClient(user?.id) ? null : user;
 }
 
 // The daily report cannot tell "quiet day" from "never ran" without these two

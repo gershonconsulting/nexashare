@@ -1,6 +1,7 @@
 import { isWeekendReportDay, WEEKEND_REPOST_MESSAGE } from './repost-schedule.js';
 import { gaSubject, TOOL } from './email-subjects.js';
 import { performanceNarrative, ENGAGEMENT_LIMITATION } from './performance.js';
+import { isEndedClient } from './ended-clients.js';
 import { dateBasisFooter, rateLabel, reportDayWindow } from './reporting.js';
 // Daily operations report for the NexaShare Chrome extension.
 //
@@ -200,7 +201,7 @@ export async function collectAdminReportData(db, options = {}) {
     first(`SELECT COUNT(*) AS sent FROM daily_reports WHERE report_date = date('now')`)
   ]);
 
-  const userComparisons = await all(`SELECT u.id, u.name, u.email,
+  const userComparisons = (await all(`SELECT u.id, u.name, u.email,
     (SELECT extension_version FROM extension_tokens WHERE user_id = u.id AND revoked_at IS NULL ORDER BY COALESCE(last_seen_at, created_at) DESC LIMIT 1) AS extension_version,
     SUM(CASE WHEN r.status = 'confirmed' AND datetime(COALESCE(r.attempted_at, r.created_at)) >= datetime(?) THEN 1 ELSE 0 END) AS confirmed,
     SUM(CASE WHEN r.status = 'failed' AND datetime(COALESCE(r.attempted_at, r.created_at)) >= datetime(?) THEN 1 ELSE 0 END) AS failed,
@@ -208,7 +209,7 @@ export async function collectAdminReportData(db, options = {}) {
     FROM users u LEFT JOIN reposts r ON r.user_id = u.id
       AND datetime(COALESCE(r.attempted_at, r.created_at)) >= datetime(?)
       AND datetime(COALESCE(r.attempted_at, r.created_at)) < datetime(?)
-    GROUP BY u.id ORDER BY confirmed DESC, failed DESC, u.id LIMIT 1000`, basis.from, basis.from, basis.from, previousBasis.from, basis.to);
+    GROUP BY u.id ORDER BY confirmed DESC, failed DESC, u.id LIMIT 1000`, basis.from, basis.from, basis.from, previousBasis.from, basis.to)).filter(row => !isEndedClient(row.id));
   return {
     basis,
     userComparisons,

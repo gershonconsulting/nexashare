@@ -3,6 +3,8 @@
 // Access is limited to platform admins (PLATFORM_ADMIN_EMAILS), NOT team
 // admins: every user who registers becomes admin of their own team.
 
+import { isEndedClient } from './ended-clients.js';
+
 export const DEFAULT_PLATFORM_ADMINS = ['oattia@gmail.com', 'olivier@attia.com'];
 const MIN_DAYS = 7;
 const MAX_DAYS = 180;
@@ -103,7 +105,8 @@ export function buildProgress({ users = [], daily = [], totals = [], extensions 
   const extByUser = new Map(extensions.map(e => [Number(e.user_id), e]));
   const companiesByTeam = new Map(companies.map(c => [Number(c.team_id), Number(c.n) || 0]));
 
-  const list = [...byUser.values()].map(u => {
+  // Ended clients are not listed; their past reposts stay in the platform totals.
+  const list = [...byUser.values()].filter(u => !isEndedClient(u.id)).map(u => {
     const ext = extByUser.get(u.id) || {};
     const last7 = sumWindow(u.series, -7);
     const prev7 = sumWindow(u.series, -14, -7);

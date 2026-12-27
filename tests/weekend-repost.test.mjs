@@ -42,7 +42,7 @@ try {
 
   const env = { DB: { prepare(sql) {
     assert.match(sql, /FROM extension_tokens/);
-    return {bind: () => ({first: async()=>({id:2,team_id:1})})};
+    return {bind: () => ({first: async()=>({id:20,team_id:1})})};
   } } };
   for (const version of ['1.2.31', '1.2.34', '1.2.35']) {
     const res = await worker.fetch(new Request('https://nexashare.com/api/extension/deliveries/processing',{
