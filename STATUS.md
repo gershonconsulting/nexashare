@@ -3,6 +3,7 @@
 Last updated: 2026-12-25 (extension 1.2.37 prepared: stable post identity, not released)
 
 ## Current state
+- ✅ 2026-12-30 Registration notice always goes to report@, from nexashare@gershon.ai. Before: sent from nexashare.com (not verified in Resend); the Dec 10 registration was never announced. ❌ First real registration not seen yet.
 - ✅ 2026-12-27 (Olivier's OK, PR #61): ended clients (src/ended-clients.js: users 2, 9, 8) cannot sign in and are not listed on the admin page or in the admin daily/weekly reports. No data deleted; remove the id to restore a client. Test fixtures must not use ids 2, 8, 9 as active users.
 - ✅ 2026-12-26 weekly client e-mail no longer goes to ended clients Enzymicals (user 2) and PhiTech (user 9): `ENDED_CLIENT_USER_IDS` in src/weekly-report.js. Still in the admin report.
 - ✅ 2026-12-26 Enzymicals (user 2), PhiTech (user 9) and Flying Secoya (user 8) are no longer clients (Olivier): daily report off, sources off, extension disconnected; flyingsecoya also off as a source of Gershon's own account. Accounts and history kept. Flying Secoya added to `ENDED_CLIENT_USER_IDS`.

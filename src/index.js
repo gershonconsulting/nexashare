@@ -22,7 +22,10 @@ const SETUP_REMINDER_TYPE = 'missing_company_after_connection';
 const CURRENT_EXTENSION_VERSION = '1.2.37';
 const SETUP_REMINDER_FROM = 'NexaShare <hello@nexashare.com>';
 const DAILY_REPORT_TYPE = 'daily_repost_report';
-const REGISTRATION_NOTIFICATION_FROM = SETUP_REMINDER_FROM;
+// 2026-12-30 (Olivier): every registration is announced to report@. The sender must be on gershon.ai, the only
+// domain verified in Resend; the notice for the Dec 10 registration, sent from nexashare.com, never arrived.
+const REGISTRATION_NOTIFICATION_FROM = 'GC NexaShare <nexashare@gershon.ai>';
+const REGISTRATION_NOTIFICATION_TO = 'report@gershonconsulting.com';
 
 function jsonResponse(data, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(data), {
@@ -100,7 +103,7 @@ function buildRegistrationNotification(env, user) {
   const name = String(user.name || '').trim() || 'Not provided';
   const email = String(user.email || '').trim() || 'Not provided';
   return {
-    to: env.REGISTRATION_NOTIFICATION_TO,
+    to: REGISTRATION_NOTIFICATION_TO,
     from: REGISTRATION_NOTIFICATION_FROM,
     subject: gaSubject(TOOL, companyFor(user, 'Unknown company'), 'New registration', [name]),
     text: `A new user registered on NexaShare.\n\nName: ${name}\nEmail: ${email}\nUser ID: ${user.id}\nTeam ID: ${user.teamId}\nRegistered at: ${registeredAt}`,
@@ -109,8 +112,8 @@ function buildRegistrationNotification(env, user) {
 }
 
 async function sendRegistrationNotification(env, user) {
-  if (!env.RESEND_API_KEY || !env.REGISTRATION_NOTIFICATION_TO) {
-    console.log('Registration notification skipped: Resend or recipient is not configured.');
+  if (!env.RESEND_API_KEY) {
+    console.log('Registration notification skipped: Resend is not configured.');
     return { sent: 0, skipped: 'registration_notification_not_configured' };
   }
   try {
@@ -433,7 +436,7 @@ async function handleAPI(request, env, ctx) {
         database: 'connected',
         setup_reminder_email: env.RESEND_API_KEY ? 'configured' : 'not_configured',
         resend_email: env.RESEND_API_KEY ? 'configured' : 'not_configured',
-        registration_notification: env.RESEND_API_KEY && env.REGISTRATION_NOTIFICATION_TO ? 'configured' : 'not_configured',
+        registration_notification: env.RESEND_API_KEY ? 'configured' : 'not_configured',
         daily_repost_report: env.RESEND_API_KEY ? 'configured' : 'not_configured',
         current_extension_version: CURRENT_EXTENSION_VERSION,
         application_version: '1.4.0',
@@ -450,7 +453,7 @@ async function handleAPI(request, env, ctx) {
         database: 'unavailable',
         setup_reminder_email: env.RESEND_API_KEY ? 'configured' : 'not_configured',
         resend_email: env.RESEND_API_KEY ? 'configured' : 'not_configured',
-        registration_notification: env.RESEND_API_KEY && env.REGISTRATION_NOTIFICATION_TO ? 'configured' : 'not_configured',
+        registration_notification: env.RESEND_API_KEY ? 'configured' : 'not_configured',
         daily_repost_report: env.RESEND_API_KEY ? 'configured' : 'not_configured',
         current_extension_version: CURRENT_EXTENSION_VERSION,
         application_version: '1.4.0',
