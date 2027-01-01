@@ -3,6 +3,7 @@
 Last updated: 2026-12-25 (extension 1.2.37 prepared: stable post identity, not released)
 
 ## Current state
+- ✅ 2027-01-01 (Olivier: Campaign's dashboard display is "the norm for ALL dashboard of ALL our platform dashboards and summaries"): raised tiles, numbers that count up, dials next to percentages, bars that grow. Shared file ga-dash.js, copied unchanged from gershonconsulting/campaign docs/dashboard-standard. Display only, no figure changes. ❌ Not yet seen on the live site with real data.
 - ✅ 2026-12-31 GET /api/weekly: read-only weekly figures for the board at dash.gershon.ai. Only the board's own signature opens it (public key at gershon-dash.pages.dev/.well-known/dash-jwks.json); no shared key exists. src/dash-auth.js, src/dash-weekly.js; tests/dash-weekly.test.mjs. No extension change.
 - ✅ 2026-12-30 Registration notice always goes to report@, from nexashare@gershon.ai. Before: sent from nexashare.com (not verified in Resend); the Dec 10 registration was never announced. ❌ First real registration not seen yet.
 - ✅ 2026-12-27 (Olivier's OK, PR #61): ended clients (src/ended-clients.js: users 2, 9, 8) cannot sign in and are not listed on the admin page or in the admin daily/weekly reports. No data deleted; remove the id to restore a client. Test fixtures must not use ids 2, 8, 9 as active users.
